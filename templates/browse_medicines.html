@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Browse Medicines A to Z - MediFind{% endblock %}
+
+{% block content %}
+<div class="browse-page-container">
+  <!-- Page Header -->
+  <div class="static-page-header" style="margin-bottom: 20px;">
+    <h1 class="static-page-title">Browse Medicines A to Z</h1>
+    <p class="static-page-subtitle">Explore the complete catalog. Filter by first letter, check active ingredients, and search nearby pharmacy stock.</p>
+  </div>
+
+  <!-- Search & Filter Card -->
+  <div class="card" style="padding: 18px 20px; margin-bottom: 20px;">
+    <form action="{{ url_for('browse_medicines') }}" method="GET" class="browse-search-form" style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <input type="text" name="q" value="{{ q or '' }}" placeholder="Search by brand name or salt composition..." class="form-control" style="flex: 1; min-width: 220px; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+      <button type="submit" class="btn btn-primary" style="padding: 10px 20px;">
+        Search Medicines
+      </button>
+      {% if q or selected_letter %}
+        <a href="{{ url_for('browse_medicines') }}" class="btn btn-outline" style="padding: 10px 16px;">
+          Reset Filter
+        </a>
+      {% endif %}
+    </form>
+
+    <!-- Alphabet Filter Strip -->
+    <div class="alphabet-filter-bar" style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-dark); margin-right: 4px;">Filter by Letter:</span>
+      <a href="{{ url_for('browse_medicines') }}" class="letter-pill {% if not selected_letter and not q %}active{% endif %}">All</a>
+      {% for letter in alphabet %}
+        <a href="{{ url_for('browse_medicines', letter=letter) }}" class="letter-pill {% if selected_letter == letter %}active{% endif %}">
+          {{ letter }}
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Results Count -->
+  <div style="margin-bottom: 16px; font-size: 0.9rem; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;">
+    <span>
+      Showing <strong>{{ medicines|length }}</strong> {% if medicines|length == 1 %}medicine{% else %}medicines{% endif %}
+      {% if selected_letter %} starting with <strong>"{{ selected_letter }}"</strong>{% endif %}
+      {% if q %} matching <strong>"{{ q }}"</strong>{% endif %}
+    </span>
+  </div>
+
+  <!-- Medicines Grid -->
+  {% if medicines %}
+    <div class="medicines-browse-grid">
+      {% for m in medicines %}
+        <div class="medicine-browse-card">
+          <div class="medicine-browse-main">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px;">
+              <h2 class="medicine-browse-name">
+                <a href="{{ url_for('search', q=m.name) }}">{{ m.name }}</a>
+              </h2>
+              {% if m.needs_prescription %}
+                <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 600; font-size: 0.76rem; padding: 3px 8px; border-radius: 4px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('document', 13) }} Rx Required
+                </span>
+              {% else %}
+                <span class="badge" style="background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; font-weight: 600; font-size: 0.76rem; padding: 3px 8px; border-radius: 4px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('check', 13) }} No Rx Needed
+                </span>
+              {% endif %}
+            </div>
+
+            <div class="medicine-browse-salt" style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 8px;">
+              <span style="font-weight: 500; color: var(--text-dark);">Salt:</span> {{ m.salt }}
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-color);">
+              <span style="font-size: 0.88rem; font-weight: 600; color: #0f766e;">
+                MRP: ₹{{ m.price_mrp | price }}
+              </span>
+              <a href="{{ url_for('search', q=m.name) }}" class="btn btn-primary btn-sm" style="font-size: 0.82rem; padding: 6px 14px;">
+                Find in Pharmacies &rarr;
+              </a>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card" style="padding: 40px; text-align: center; color: var(--text-muted);">
+      <p style="font-size: 1.05rem; margin-bottom: 12px;">No medicines found matching your filter.</p>
+      <a href="{{ url_for('browse_medicines') }}" class="btn btn-outline btn-sm">View All Medicines</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

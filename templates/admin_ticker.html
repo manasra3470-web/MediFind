@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Top Scrolling Strip (Ticker) - Admin MediFind{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <div>
+      <h1 class="card-title">Top Scrolling Strip (Ticker)</h1>
+      <p class="card-subtitle">Admin controls the announcement strip above the navbar. Shows only custom admin messages.</p>
+    </div>
+    <span class="badge {% if ticker_enabled == '1' and active_count > 0 %}badge-approved{% else %}badge-expired{% endif %}">
+      {% if ticker_enabled == '1' and active_count > 0 %}Live ({{ active_count }} active){% else %}Disabled / Hidden{% endif %}
+    </span>
+  </div>
+
+  <!-- Live Strip Preview -->
+  <div style="margin-top: 16px; margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <strong style="font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);">
+        Live Strip Preview
+      </strong>
+      <small style="color: var(--text-muted);">Speed: {{ ticker_speed|capitalize }} | {% if ticker_enabled == '1' %}Master switch ON{% else %}Master switch OFF{% endif %}</small>
+    </div>
+
+    {% if ticker_enabled == '1' and active_count > 0 %}
+      <div class="top-ticker-bar" style="border-radius: var(--radius-sm); position: static;">
+        <div class="ticker-track" style="animation-duration: {% if ticker_speed == 'slow' %}60s{% elif ticker_speed == 'fast' %}25s{% else %}40s{% endif %};">
+          <div class="ticker-content">
+            {% for item in items if item.is_active %}
+              <span class="ticker-item">{{ item.text }}</span>
+              <span class="ticker-sep" aria-hidden="true">&#10022;</span>
+            {% endfor %}
+          </div>
+          <div class="ticker-content" aria-hidden="true">
+            {% for item in items if item.is_active %}
+              <span class="ticker-item">{{ item.text }}</span>
+              <span class="ticker-sep" aria-hidden="true">&#10022;</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div style="background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: var(--radius-sm); padding: 12px; text-align: center; color: var(--text-muted); font-size: 0.88rem;">
+        <em>The strip is currently not displayed on the site ({% if ticker_enabled != '1' %}Master switch is OFF{% else %}No active messages{% endif %}).</em>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Master Switch & Speed Settings Form -->
+  <form action="{{ url_for('admin_ticker_settings') }}" method="POST" style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px 20px; margin-bottom: 24px;">
+    {{ csrf_field() }}
+    <div style="display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <label style="display: flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+          <input type="checkbox" name="ticker_enabled" value="1" {% if ticker_enabled == '1' %}checked{% endif %} style="width: 18px; height: 18px; cursor: pointer;">
+          Show strip on site
+        </label>
+        <span style="font-size: 0.82rem; color: var(--text-muted);">(Master switch)</span>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <label for="ticker_speed" style="font-size: 0.88rem; font-weight: 600; color: var(--text-dark); margin: 0;">Speed:</label>
+        <select name="ticker_speed" id="ticker_speed" class="form-control" style="width: auto; padding: 6px 12px;">
+          <option value="slow" {% if ticker_speed == 'slow' %}selected{% endif %}>Slow</option>
+          <option value="normal" {% if ticker_speed == 'normal' %}selected{% endif %}>Normal</option>
+          <option value="fast" {% if ticker_speed == 'fast' %}selected{% endif %}>Fast</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Save Settings</button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Add New Message Form (if < 10 messages) -->
+  {% if items|length < 10 %}
+    <form action="{{ url_for('admin_ticker_add') }}" method="POST" style="margin-bottom: 24px;">
+      {{ csrf_field() }}
+      <label for="new_message" style="display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 6px;">
+        Add New Message (Maximum 120 characters, {{ 10 - items|length }} slots left):
+      </label>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <input type="text" id="new_message" name="text" maxlength="120" class="form-control" placeholder="Write a new message (e.g. Free counter pickup within 2 hours)..." style="flex: 1; min-width: 260px;" required>
+        <button type="submit" class="btn btn-primary btn-sm" style="white-space: nowrap;">Add Message</button>
+      </div>
+    </form>
+  {% else %}
+    <div style="margin-bottom: 20px; padding: 10px 14px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: var(--radius-sm); color: #c2410c; font-size: 0.88rem;">
+      Maximum limit of 10 messages reached. Delete an existing message to add another.
+    </div>
+  {% endif %}
+
+  <!-- Messages List -->
+  <h2 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 12px;">Messages ({{ items|length }} of 10)</h2>
+  {% if items %}
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      {% for item in items %}
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 16px;">
+          <div style="flex: 1; min-width: 260px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); min-width: 20px;">#{{ loop.index }}</span>
+              <span id="text-display-{{ item.id }}" style="font-size: 0.95rem; font-weight: 600; color: var(--text-dark); {% if not item.is_active %}color: var(--text-muted); text-decoration: line-through;{% endif %}">
+                {{ item.text }}
+              </span>
+            </div>
+
+            <!-- Inline Edit Form (Hidden by default) -->
+            <form id="edit-form-{{ item.id }}" action="{{ url_for('admin_ticker_edit', item_id=item.id) }}" method="POST" style="display: none; margin-top: 8px;">
+              {{ csrf_field() }}
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <input type="text" name="text" value="{{ item.text }}" maxlength="120" class="form-control" style="flex: 1; font-size: 0.9rem;" required>
+                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEdit({{ item.id }})">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Controls: Reorder, Toggle Active, Edit, Delete -->
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <!-- Move Up -->
+            <form action="{{ url_for('admin_ticker_move', item_id=item.id) }}" method="POST" style="margin: 0;">
+              {{ csrf_field() }}
+              <input type="hidden" name="direction" value="up">
+              <button type="submit" class="btn btn-outline btn-sm" title="Move up" style="padding: 4px 8px;" {% if loop.first %}disabled{% endif %}>
+                &uarr;
+              </button>
+            </form>
+
+            <!-- Move Down -->
+            <form action="{{ url_for('admin_ticker_move', item_id=item.id) }}" method="POST" style="margin: 0;">
+              {{ csrf_field() }}
+              <input type="hidden" name="direction" value="down">
+              <button type="submit" class="btn btn-outline btn-sm" title="Move down" style="padding: 4px 8px;" {% if loop.last %}disabled{% endif %}>
+                &darr;
+              </button>
+            </form>
+
+            <!-- Toggle Active Switch -->
+            <form action="{{ url_for('admin_ticker_toggle', item_id=item.id) }}" method="POST" style="margin: 0;">
+              {{ csrf_field() }}
+              <button type="submit" class="btn btn-sm {% if item.is_active %}btn-outline{% else %}btn-secondary{% endif %}" style="padding: 4px 10px; font-size: 0.8rem;">
+                {% if item.is_active %}Hide{% else %}Show{% endif %}
+              </button>
+            </form>
+
+            <!-- Edit Button -->
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleEdit({{ item.id }})" style="padding: 4px 10px; font-size: 0.8rem;">
+              Edit
+            </button>
+
+            <!-- Delete Form with confirm -->
+            <form action="{{ url_for('admin_ticker_delete', item_id=item.id) }}" method="POST" style="margin: 0;">
+              {{ csrf_field() }}
+              <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this ticker message?');" style="padding: 4px 10px; font-size: 0.8rem;">
+                Delete
+              </button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p style="color: var(--text-muted); font-size: 0.9rem;">No ticker messages found. Add one above.</p>
+  {% endif %}
+</div>
+
+<script>
+  function toggleEdit(id) {
+    var display = document.getElementById('text-display-' + id);
+    var form = document.getElementById('edit-form-' + id);
+    if (!form) return;
+    if (form.style.display === 'none' || form.style.display === '') {
+      form.style.display = 'block';
+      if (display) display.style.display = 'none';
+    } else {
+      form.style.display = 'none';
+      if (display) display.style.display = 'inline';
+    }
+  }
+</script>
+{% endblock %}

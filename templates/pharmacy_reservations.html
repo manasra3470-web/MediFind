@@ -1,0 +1,708 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Manage Reservations - {{ pharmacy.name }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Incoming Patient Reservations</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Review, accept, pack, and mark medicine orders as ready or delivered.</p>
+  </div>
+  <a href="{{ url_for('pharmacy_dashboard') }}" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;">{{ icon('arrow-left', 14) }} Back to Dashboard</a>
+</div>
+
+<style>
+  /* Order Card Container & Layout */
+  .order-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+    margin-bottom: 28px;
+    transition: box-shadow 0.2s ease;
+  }
+  .order-card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Section 1: Header (Title, badges, patient info) */
+  .order-card-header {
+    padding: 18px 20px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .order-card-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .order-card-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-dark);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .order-card-badges-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .order-card-badges-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .order-payment-info {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    text-align: right;
+  }
+  .order-card-meta-row {
+    margin-top: 10px;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    line-height: 1.5;
+  }
+
+  /* Section 2: Timeline */
+  .order-timeline-section {
+    padding: 16px 20px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  /* Section 3: Details (3 columns) */
+  .order-details-section {
+    padding: 18px 20px;
+  }
+  .order-details-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+
+  /* Section 4: Actions Bar */
+  .order-actions-bar {
+    background-color: #f7f9fa;
+    border-top: 1px solid #e2e8f0;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .order-actions-label {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .order-actions-buttons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* Responsive layout on screens below 700px */
+  @media (max-width: 700px) {
+    .order-card {
+      margin-bottom: 24px;
+    }
+    .order-card-header,
+    .order-timeline-section,
+    .order-details-section,
+    .order-actions-bar {
+      padding: 14px 16px;
+    }
+    .order-card-header-top {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .order-card-badges-col {
+      align-items: flex-start;
+      width: 100%;
+    }
+    .order-card-badges-row {
+      justify-content: flex-start;
+    }
+    .order-payment-info {
+      text-align: left !important;
+    }
+    .order-details-grid {
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .order-actions-bar {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .order-actions-buttons {
+      width: 100%;
+      gap: 10px;
+    }
+    .order-actions-buttons form {
+      flex-wrap: wrap;
+    }
+    .order-actions-buttons input[type="text"] {
+      max-width: 100%;
+    }
+  }
+</style>
+
+<!-- Tabs and Search Bar -->
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
+  <div style="display: flex; gap: 8px;">
+    <button type="button" id="tab-active-btn" class="btn btn-primary btn-sm" onclick="switchOrderTab('active')">
+      Active ({{ active_count }})
+    </button>
+    <button type="button" id="tab-history-btn" class="btn btn-outline btn-sm" onclick="switchOrderTab('history')">
+      History ({{ history_count }})
+    </button>
+  </div>
+  <div style="min-width: 260px; max-width: 380px; flex: 1;">
+    <input type="text" id="order-search-input" class="form-control" placeholder="Search order #, patient name, or medicine..." oninput="applyOrderFilters()" style="padding: 6px 12px; font-size: 0.9rem; border-radius: 6px;">
+  </div>
+</div>
+
+{% if reservations %}
+  <div class="reservations-list">
+    {% for r in reservations %}
+      <!-- Order Card Container wrapping header, timeline, details, and actions bar -->
+      <article class="order-card" data-order-type="{% if r.status in ['Pending', 'Accepted', 'Ready', 'Out for delivery'] %}active{% else %}history{% endif %}" data-order-search="{{ r.id }} {{ r.patient_name|lower }} {{ r.medicine_name|lower }}" style="border-left: 4px solid {% if r.status == 'Pending' %}#ea580c{% elif r.status == 'Accepted' or r.status == 'Ready' %}#2563eb{% elif r.status == 'Completed' or r.status == 'Delivered' %}#16a34a{% else %}#64748b{% endif %};">
+
+        <!-- 1. Header: Title, badges, and patient contact row -->
+        <div class="order-card-header">
+          <div class="order-card-header-top">
+            <h2 class="order-card-title">
+              Order #{{ r.id }} &mdash; {{ r.medicine_name }} (Qty: {{ r.quantity }})
+              {% if r.needs_prescription %}
+                <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: 0.8rem; border-radius: 4px; vertical-align: middle;">{{ icon('document', 13) }} Prescription required</span>
+              {% else %}
+                <span class="badge" style="background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: 0.8rem; border-radius: 4px; vertical-align: middle;">No prescription needed</span>
+              {% endif %}
+            </h2>
+
+            <!-- Status and Payment badges on the right -->
+            <div class="order-card-badges-col">
+              <div class="order-card-badges-row">
+                {% if r.status == 'Pending' %}
+                  <span class="badge badge-pending">Pending Approval</span>
+                {% elif r.status == 'Accepted' %}
+                  <span class="badge badge-accepted">Accepted</span>
+                {% elif r.status == 'Ready' %}
+                  <span class="badge badge-ready">Ready for Pickup</span>
+                {% elif r.status == 'Out for delivery' %}
+                  <span class="badge badge-delivery">Out for Delivery</span>
+                {% elif r.status == 'Completed' or r.status == 'Delivered' %}
+                  <span class="badge badge-completed">{{ r.status }}</span>
+                {% elif r.status == 'Rejected' %}
+                  <span class="badge badge-rejected">Rejected</span>
+                {% elif r.status == 'Expired' %}
+                  <span class="badge badge-expired">Expired</span>
+                {% elif r.status == 'Cancelled' %}
+                  <span class="badge badge-expired">Cancelled</span>
+                {% endif %}
+
+                <!-- Payment Badge -->
+                {% set p_status = r.payment_status or 'Unpaid' %}
+                {% if p_status == 'Paid' %}
+                  <span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-weight: 700; padding: 3px 8px; display: inline-flex; align-items: center; gap: 4px;">
+                    {{ icon('check', 13) }} Payment received
+                  </span>
+                {% elif p_status == 'Refunded (demo)' %}
+                  <span class="badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 3px 8px;">
+                    Refunded (demo)
+                  </span>
+                {% else %}
+                  {% if r.payment_method == 'Pay online (demo)' %}
+                    <span class="badge" style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-weight: 700; padding: 3px 8px;">
+                      Online payment pending
+                    </span>
+                  {% else %}
+                    <span class="badge" style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-weight: 700; padding: 3px 8px;">
+                      Unpaid
+                    </span>
+                  {% endif %}
+                {% endif %}
+              </div>
+
+              <div class="order-payment-info">
+                Payment: <strong>{{ r.payment_method or 'Pay online (demo)' }}</strong> &bull;
+                {% set ord_total = (r.quantity * (r.unit_price or 0)) %}
+                <strong>Total: Rs {{ "%.2f"|format(ord_total) }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Meta row below title: Placed on, Reserved by, phone, Copy, Call, WhatsApp -->
+          <div class="order-card-meta-row">
+            <span>Placed on: {{ r.created_at }} &bull; Reserved by: <strong>{{ r.patient_name }}</strong></span>
+            {% if r.status in ['Accepted', 'Ready', 'Out for delivery'] and r.patient_phone %}
+              {% set pat_clean = r.patient_phone | clean_phone %}
+              {% if pat_clean %}
+                <span>&bull; {{ pat_clean }}</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyPhoneNumber(this, '{{ pat_clean }}')" style="padding: 1px 6px; font-size: 0.72rem; margin-left: 2px;">
+                  Copy
+                </button>
+                <a href="tel:{{ pat_clean }}" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px; color: #0f766e; border-color: #99f6e4; background-color: #f0fdfa; font-weight: 600; text-decoration: none; margin-left: 4px; padding: 2px 8px; font-size: 0.78rem;">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                  Call patient
+                </a>
+                <a href="https://wa.me/{{ pat_clean.replace('+', '') }}?text={{ ('Hello, regarding your MediFind reservation ID: ' ~ r.id ~ ' for ' ~ r.quantity ~ ' x ' ~ r.medicine_name ~ ' on MediFind.') | urlencode }}"
+                   target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px; color: #15803d; border-color: #86efac; background-color: #f0fdf4; font-weight: 600; text-decoration: none; margin-left: 2px; padding: 2px 8px; font-size: 0.78rem;">
+                  {{ icon('whatsapp', 13) }} Chat on WhatsApp
+                </a>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 2. Reservation Status Timeline Section -->
+        {% if r.status not in ['Rejected', 'Expired', 'Cancelled'] %}
+          <div class="order-timeline-section">
+            {% include "reservation_timeline.html" %}
+          </div>
+        {% endif %}
+
+        <!-- 3. Details Section: Delivery type, Prescription, Order timer, Notes -->
+        <div class="order-details-section">
+          <div class="order-details-grid">
+            <!-- Delivery type -->
+            <div>
+              <strong style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase;">Delivery type</strong>
+              <p style="margin-top: 6px; font-weight: 600; font-size: 0.95rem; color: var(--text-dark); display: flex; align-items: center; gap: 6px;">
+                {% if r.delivery_type == 'delivery' %}
+                  {{ icon('truck', 16) }} Home delivery
+                {% else %}
+                  {{ icon('store', 16) }} Store pickup
+                {% endif %}
+              </p>
+            </div>
+
+            <!-- Prescription Verification Section -->
+            <div>
+              <strong style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase;">Prescription</strong>
+              <div style="margin-top: 6px;">
+                {% if r.prescription_path %}
+                  <div style="margin-bottom: 8px;">
+                    {% if r.prescription_path.lower().endswith('.pdf') %}
+                      <div style="width: 100%; max-width: 440px; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; background: #f8fafc; margin-bottom: 8px;">
+                        <iframe src="{{ url_for('prescription_file', reservation_id=r.id) }}"
+                                style="width: 100%; height: 320px; border: none; display: block;"
+                                title="Prescription PDF #{{ r.id }}">
+                        </iframe>
+                      </div>
+                      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <a href="{{ url_for('prescription_file', reservation_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px;">
+                          ↗ Open PDF in new tab
+                        </a>
+                        <a href="{{ url_for('prescription_file', reservation_id=r.id) }}?download=1" download class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px;">
+                          ⬇ Download
+                        </a>
+                      </div>
+                    {% else %}
+                      <a href="{{ url_for('prescription_file', reservation_id=r.id) }}" target="_blank" rel="noopener">
+                        <img src="{{ url_for('prescription_file', reservation_id=r.id) }}"
+                             alt="Prescription for Order #{{ r.id }}"
+                             class="prescription-thumb"
+                             title="Click to enlarge">
+                      </a>
+                      <div style="margin-top: 4px;">
+                        <a href="{{ url_for('prescription_file', reservation_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="font-size: 0.75rem; padding: 2px 6px; display: inline-flex; align-items: center; gap: 4px;">
+                          {{ icon('search', 12) }} Click to enlarge
+                        </a>
+                      </div>
+                    {% endif %}
+                  </div>
+
+                  <!-- Single Prescription Status Badge -->
+                  <div style="margin-bottom: 8px;">
+                    {% if r.prescription_status in ['Valid', 'Prescription valid'] %}
+                      <span class="badge badge-success">Valid</span>
+                    {% elif r.prescription_status == 'Not valid' %}
+                      <span class="badge badge-danger">Not valid</span>
+                    {% else %}
+                      <span class="badge badge-warning">Pending verification</span>
+                    {% endif %}
+                  </div>
+
+                  <!-- Patient selected medicines display & Pharmacist Verification Buttons -->
+                  <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 4px; padding: 8px 10px; margin-top: 8px;">
+                    <strong style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; display: block;">
+                      Medicines Selected by Patient:
+                    </strong>
+                    <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-dark); margin: 3px 0 8px 0;">
+                      {{ rx_meds_map.get(r.prescription_path, r.medicine_name ~ ' x ' ~ r.quantity) }}
+                    </div>
+
+                    {% if r.status == 'Pending' %}
+                      <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px;">
+                        <form action="{{ url_for('pharmacy_verify_prescription', reservation_id=r.id, valid=1) }}" method="POST">
+                          {{ csrf_field() }}
+                          <button type="submit" class="btn btn-success btn-sm">Mark Valid</button>
+                        </form>
+                        <form action="{{ url_for('pharmacy_verify_prescription', reservation_id=r.id, valid=0) }}" method="POST" style="display: flex; gap: 4px; align-items: center;">
+                          {{ csrf_field() }}
+                          <input type="text" name="reject_reason" class="form-control" style="width: 160px; padding: 4px 6px; font-size: 0.8rem;" placeholder="Reason if not valid..." required>
+                          <button type="submit" class="btn btn-danger btn-sm">Mark Not valid</button>
+                        </form>
+                      </div>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <p style="color: var(--text-muted); font-size: 0.88rem;">No prescription required for this medicine.</p>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Order timer -->
+            <div>
+              <strong style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase;">Order timer</strong>
+              <div style="margin-top: 6px;">
+                {% if r.status == 'Pending' %}
+                  {% if r.is_expired %}
+                    <span style="color: #dc2626; font-weight: 700; font-size: 0.95rem;">Expired</span>
+                  {% else %}
+                    <p style="font-size: 0.88rem; color: var(--text-dark); margin: 0 0 6px 0; line-height: 1.4;">
+                      Reply within <strong class="order-timer-val" data-created="{{ r.created_at }}" style="color: {% if r.is_urgent %}#dc2626{% else %}#b45309{% endif %}; font-weight: 700;">{{ r.time_left_str }}</strong>. If you do not reply, the order expires automatically.
+                    </p>
+                    <div style="width: 100%; max-width: 220px; height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; margin-top: 6px;">
+                      <div class="timer-progress-bar" data-created="{{ r.created_at }}" style="height: 100%; width: {{ r.percent_left | default(100) }}%; background: {% if r.is_urgent %}#dc2626{% else %}#0f766e{% endif %}; border-radius: 3px; transition: width 0.3s ease;"></div>
+                    </div>
+                  {% endif %}
+                {% elif r.status == 'Expired' %}
+                  <span style="color: #dc2626; font-weight: 700; font-size: 0.95rem;">Expired</span>
+                {% elif r.status in ['Accepted', 'Ready', 'Out for delivery'] %}
+                  <span style="color: var(--text-muted); font-size: 0.85rem;">No timer</span>
+                {% else %}
+                  <span style="color: var(--text-muted); font-size: 0.85rem;">&mdash;</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <!-- Notes: shown only if there is a delivery address or rejection reason -->
+          {% if (r.delivery_type == 'delivery' and r.address) or r.reject_reason %}
+            <div style="margin-top: 14px; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px;">
+              <strong style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase; display: block; margin-bottom: 4px;">Notes</strong>
+              {% if r.delivery_type == 'delivery' and r.address %}
+                <p style="font-size: 0.88rem; color: var(--text-dark); margin: 0 0 {% if r.reject_reason %}6px{% else %}0{% endif %} 0; display: flex; align-items: flex-start; gap: 6px;">
+                  <span style="color: var(--primary); margin-top: 2px;">{{ icon('pin', 13) }}</span>
+                  <span><strong>Delivery address / instructions:</strong> {{ r.address }}</span>
+                </p>
+              {% endif %}
+              {% if r.reject_reason %}
+                <p style="font-size: 0.85rem; color: #dc2626; margin: 0;">
+                  <strong>Rejection reason:</strong> {{ r.reject_reason }}
+                </p>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- 4. Actions Bar at the bottom of the card -->
+        <div class="order-actions-bar">
+          <span class="order-actions-label">
+            Actions for Order #{{ r.id }}
+          </span>
+
+          <div class="order-actions-buttons">
+            <a href="{{ url_for('support', reservation_id=r.id, subject='Reservation #' ~ r.id) }}" class="btn btn-outline btn-sm" style="white-space: nowrap;">Report to admin</a>
+            <a href="{{ url_for('receipt', reservation_id=r.id) }}" class="btn btn-outline btn-sm" style="white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">{{ icon('document', 14) }} Receipt</a>
+
+            {% set ord_tot = "%.2f"|format(r.quantity * (r.unit_price or 0)) %}
+
+            {% if r.status == 'Pending' %}
+              <!-- Accept Reservation Form -->
+              <form action="{{ url_for('pharmacy_accept_reservation', reservation_id=r.id) }}" method="POST">
+                {{ csrf_field() }}
+                <button type="submit" class="btn btn-success btn-sm" style="display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('check', 13) }} Accept & Deduct Stock
+                </button>
+              </form>
+
+              <!-- Reject Reservation Form with reason -->
+              <form action="{{ url_for('pharmacy_reject_reservation', reservation_id=r.id) }}" method="POST" style="display: flex; gap: 6px; align-items: center;">
+                {{ csrf_field() }}
+                <input type="text" name="reject_reason" class="form-control" style="width: 200px; padding: 4px 8px; font-size: 0.85rem;" placeholder="Rejection reason..." required>
+                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Reject this reservation?');" style="display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('x', 13) }} Reject
+                </button>
+              </form>
+
+            {% elif r.status == 'Accepted' %}
+              {% if r.payment_method == 'Pay online (demo)' and (r.payment_status or 'Unpaid') != 'Paid' %}
+                <!-- Online order not yet paid: cannot advance -->
+                <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.6; cursor: not-allowed;" title="Waiting for online payment">
+                  {% if r.delivery_type == 'pickup' %}Mark Ready for Counter Pickup{% else %}Mark Out for Delivery{% endif %}
+                </button>
+                <span style="font-size: 0.82rem; color: #b45309; font-weight: 500;">Waiting for online payment</span>
+              {% else %}
+                {% if r.delivery_type == 'pickup' %}
+                  <form action="{{ url_for('pharmacy_update_status', reservation_id=r.id) }}" method="POST">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="status" value="Ready">
+                    <button type="submit" class="btn btn-primary btn-sm">Mark Ready for Counter Pickup</button>
+                  </form>
+                {% else %}
+                  <form action="{{ url_for('pharmacy_update_status', reservation_id=r.id) }}" method="POST">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="status" value="Out for delivery">
+                    <button type="submit" class="btn btn-primary btn-sm">Mark Out for Delivery</button>
+                  </form>
+                {% endif %}
+              {% endif %}
+
+              <!-- Allow Pharmacist to cancel/reject accepted order (restores stock) -->
+              <form action="{{ url_for('pharmacy_reject_reservation', reservation_id=r.id) }}" method="POST" style="display: flex; gap: 6px;">
+                {{ csrf_field() }}
+                <input type="text" name="reject_reason" class="form-control" style="width: 200px; padding: 6px 10px; font-size: 0.85rem;" placeholder="Reason (e.g. patient cancelled)" required>
+                <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Cancel accepted order? Stock will be returned to inventory.');">
+                  Cancel Order
+                </button>
+              </form>
+
+            {% elif r.status == 'Ready' %}
+              {% if r.payment_method == 'Pay online (demo)' and (r.payment_status or 'Unpaid') != 'Paid' %}
+                <!-- Online order not yet paid: cannot advance -->
+                <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.6; cursor: not-allowed;" title="Waiting for online payment">
+                  Mark Completed (Handed to Patient)
+                </button>
+                <span style="font-size: 0.82rem; color: #b45309; font-weight: 500;">Waiting for online payment</span>
+              {% else %}
+                <form action="{{ url_for('pharmacy_update_status', reservation_id=r.id) }}" method="POST">
+                  {{ csrf_field() }}
+                  <input type="hidden" name="status" value="Completed">
+                  <button type="submit" class="btn btn-success btn-sm">
+                    Mark Completed (Handed to Patient)
+                  </button>
+                </form>
+              {% endif %}
+
+              <!-- Allow Pharmacist to cancel if patient never picked up -->
+              <form action="{{ url_for('pharmacy_reject_reservation', reservation_id=r.id) }}" method="POST" style="display: flex; gap: 6px;">
+                {{ csrf_field() }}
+                <input type="text" name="reject_reason" class="form-control" style="width: 200px; padding: 6px 10px; font-size: 0.85rem;" placeholder="Reason (e.g. uncollected)" required>
+                <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Cancel ready order? Stock will be returned to inventory.');">
+                  Cancel Order
+                </button>
+              </form>
+
+            {% elif r.status == 'Out for delivery' %}
+              {% if r.payment_method == 'Pay online (demo)' and (r.payment_status or 'Unpaid') != 'Paid' %}
+                <!-- Online order not yet paid: cannot advance -->
+                <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.6; cursor: not-allowed;" title="Waiting for online payment">
+                  Mark Delivered
+                </button>
+                <span style="font-size: 0.82rem; color: #b45309; font-weight: 500;">Waiting for online payment</span>
+              {% elif r.payment_method == 'Cash on delivery' %}
+                <!-- COD asks for cash confirmation -->
+                <form action="{{ url_for('pharmacy_update_status', reservation_id=r.id) }}" method="POST">
+                  {{ csrf_field() }}
+                  <input type="hidden" name="status" value="Delivered">
+                  <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('Cash collected: Rs {{ ord_tot }}?');">
+                    Mark Delivered
+                  </button>
+                </form>
+              {% else %}
+                <form action="{{ url_for('pharmacy_update_status', reservation_id=r.id) }}" method="POST">
+                  {{ csrf_field() }}
+                  <input type="hidden" name="status" value="Delivered">
+                  <button type="submit" class="btn btn-success btn-sm">
+                    Mark Delivered
+                  </button>
+                </form>
+              {% endif %}
+
+              <!-- Allow Pharmacist to return delivery order -->
+              <form action="{{ url_for('pharmacy_reject_reservation', reservation_id=r.id) }}" method="POST" style="display: flex; gap: 6px;">
+                {{ csrf_field() }}
+                <input type="text" name="reject_reason" class="form-control" style="width: 200px; padding: 6px 10px; font-size: 0.85rem;" placeholder="Reason (e.g. address not found)" required>
+                <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Mark delivery failed? Stock will be returned to inventory.');">
+                  Return Delivery
+                </button>
+              </form>
+
+            {% else %}
+              <span style="font-size: 0.85rem; color: var(--text-muted);">No further action required (Status: {{ r.status }})</span>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+
+  <div id="active-empty-state" class="card" style="text-align: center; padding: 48px; display: none;">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Active Orders</h3>
+    <p style="color: var(--text-muted); margin: 0;">There are no active orders waiting for action.</p>
+  </div>
+  <div id="history-empty-state" class="card" style="text-align: center; padding: 48px; display: none;">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Order History</h3>
+    <p style="color: var(--text-muted); margin: 0;">No completed, rejected, cancelled or expired orders yet.</p>
+  </div>
+  <div id="search-empty-state" class="card" style="text-align: center; padding: 48px; display: none;">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Matching Orders</h3>
+    <p style="color: var(--text-muted); margin: 0;">No orders found matching your search term.</p>
+  </div>
+{% else %}
+  <div class="card" style="text-align: center; padding: 48px;">
+    <p style="color: var(--text-muted);">No reservations placed with your pharmacy yet.</p>
+  </div>
+{% endif %}
+
+<!-- Click-to-Enlarge Image Modal -->
+<div id="imageModalBackdrop" class="image-modal-backdrop" onclick="closeImageModal()">
+  <div class="image-modal-content" onclick="event.stopPropagation()">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-dark); margin: 0;">Prescription Preview</h3>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeImageModal()" style="display: inline-flex; align-items: center; gap: 4px;">{{ icon('x', 14) }} Close</button>
+    </div>
+    <div style="text-align: center; overflow: auto; max-height: 80vh;">
+      <img id="enlargedPrescriptionImg" src="" alt="Enlarged Prescription">
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentTab = 'active';
+
+  function switchOrderTab(tab) {
+    currentTab = tab;
+    const activeBtn = document.getElementById('tab-active-btn');
+    const historyBtn = document.getElementById('tab-history-btn');
+    if (activeBtn && historyBtn) {
+      if (tab === 'active') {
+        activeBtn.className = 'btn btn-primary btn-sm';
+        historyBtn.className = 'btn btn-outline btn-sm';
+      } else {
+        activeBtn.className = 'btn btn-outline btn-sm';
+        historyBtn.className = 'btn btn-primary btn-sm';
+      }
+    }
+    applyOrderFilters();
+  }
+
+  function applyOrderFilters() {
+    const input = document.getElementById('order-search-input');
+    const query = input ? input.value.trim().toLowerCase() : '';
+    const cards = document.querySelectorAll('.order-card');
+    let tabCount = 0;
+    let matchCount = 0;
+
+    cards.forEach(card => {
+      const type = card.getAttribute('data-order-type');
+      const searchData = (card.getAttribute('data-order-search') || '').toLowerCase();
+
+      if (type === currentTab) {
+        tabCount++;
+        if (!query || searchData.includes(query)) {
+          card.style.display = 'block';
+          matchCount++;
+        } else {
+          card.style.display = 'none';
+        }
+      } else {
+        card.style.display = 'none';
+      }
+    });
+
+    const activeEmpty = document.getElementById('active-empty-state');
+    const historyEmpty = document.getElementById('history-empty-state');
+    const searchEmpty = document.getElementById('search-empty-state');
+
+    if (activeEmpty) activeEmpty.style.display = (currentTab === 'active' && tabCount === 0) ? 'block' : 'none';
+    if (historyEmpty) historyEmpty.style.display = (currentTab === 'history' && tabCount === 0) ? 'block' : 'none';
+    if (searchEmpty) searchEmpty.style.display = (tabCount > 0 && matchCount === 0) ? 'block' : 'none';
+  }
+
+  function updateOrderTimers() {
+    var timerEls = document.querySelectorAll('.order-timer-val');
+    var progressBars = document.querySelectorAll('.timer-progress-bar');
+    var now = new Date();
+
+    timerEls.forEach(function(el) {
+      var createdStr = el.getAttribute('data-created');
+      if (!createdStr) return;
+      var created = new Date(createdStr.replace(' ', 'T'));
+      var expires = new Date(created.getTime() + 2 * 60 * 60 * 1000);
+      var remainingSec = Math.floor((expires - now) / 1000);
+
+      var parentP = el.closest('p');
+      if (remainingSec <= 0) {
+        if (parentP) {
+          parentP.innerHTML = '<span style="color: #dc2626; font-weight: 700;">Expired</span>';
+        } else {
+          el.textContent = 'Expired';
+          el.style.color = '#dc2626';
+        }
+      } else {
+        var h = Math.floor(remainingSec / 3600);
+        var m = Math.floor((remainingSec % 3600) / 60);
+        var text = (h > 0 ? h + "h " : "") + m + "m";
+        el.textContent = text;
+        if (remainingSec < 900) {
+          el.style.color = '#dc2626';
+        } else {
+          el.style.color = '#b45309';
+        }
+      }
+    });
+
+    progressBars.forEach(function(bar) {
+      var createdStr = bar.getAttribute('data-created');
+      if (!createdStr) return;
+      var created = new Date(createdStr.replace(' ', 'T'));
+      var expires = new Date(created.getTime() + 2 * 60 * 60 * 1000);
+      var remainingSec = Math.floor((expires - now) / 1000);
+      var totalSec = 2 * 60 * 60; // 7200 seconds
+      var pct = Math.max(0, Math.min(100, Math.round((remainingSec / totalSec) * 100)));
+      bar.style.width = pct + '%';
+      if (remainingSec < 900) {
+        bar.style.backgroundColor = '#dc2626';
+      } else {
+        bar.style.backgroundColor = '#0f766e';
+      }
+    });
+  }
+
+  setInterval(updateOrderTimers, 60000);
+
+  document.addEventListener('DOMContentLoaded', function() {
+    switchOrderTab('active');
+    updateOrderTimers();
+  });
+
+  function openImageModal(imgUrl) {
+    var modal = document.getElementById('imageModalBackdrop');
+    var img = document.getElementById('enlargedPrescriptionImg');
+    if (modal && img) {
+      img.src = imgUrl;
+      modal.style.display = 'flex';
+    }
+  }
+
+  function closeImageModal() {
+    var modal = document.getElementById('imageModalBackdrop');
+    if (modal) {
+      modal.style.display = 'none';
+    }
+  }
+</script>
+{% endblock %}

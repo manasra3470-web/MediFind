@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Support Inbox - Admin Control Panel{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Customer Support Inbox</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Review and resolve support tickets submitted by pharmacy applicants.</p>
+  </div>
+  <div>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm">&larr; Back to Dashboard</a>
+  </div>
+</div>
+
+{% if tickets %}
+  <div style="display: flex; flex-direction: column; gap: 20px;">
+    {% for ticket in tickets %}
+      <div class="card" style="border-left: 5px solid {% if ticket.status == 'Open' %}#f59e0b{% else %}#10b981{% endif %};">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-weight: 700; font-size: 1.1rem; color: var(--text-dark);">Ticket #{{ ticket.id }}: {{ ticket.subject }}</span>
+            {% if ticket.status == 'Open' %}
+              <span class="badge badge-warning">Open</span>
+            {% else %}
+              <span class="badge badge-success">Resolved</span>
+            {% endif %}
+          </div>
+          <span style="font-size: 0.85rem; color: var(--text-muted);">Submitted on {{ ticket.created_at }}</span>
+        </div>
+
+        <div class="grid-2" style="align-items: start; gap: 24px;">
+          <!-- Left: Sender Information with proper label -->
+          <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <h4 style="margin: 0; font-size: 1rem; color: var(--primary);">
+                {% if ticket.sender_role == 'patient' %}
+                  {{ ticket.sender_name }}
+                {% elif ticket.pharmacy_name %}
+                  {{ ticket.pharmacy_name }}
+                {% else %}
+                  {{ ticket.sender_name }}
+                {% endif %}
+              </h4>
+              <!-- Sender label: Patient / Pharmacy / Applicant -->
+              {% if ticket.sender_role == 'patient' %}
+                <span class="badge badge-info">Patient</span>
+              {% elif ticket.pharmacy_status == 'Approved' %}
+                <span class="badge badge-approved">Pharmacy</span>
+              {% else %}
+                <span class="badge badge-pending">Applicant</span>
+              {% endif %}
+            </div>
+
+            <div style="font-size: 0.86rem; line-height: 1.6; color: var(--text-dark);">
+              {% if ticket.sender_role == 'patient' %}
+                <div><strong>Patient Name:</strong> {{ ticket.sender_name }}</div>
+                <div><strong>Email:</strong> {{ ticket.sender_email }}</div>
+                {% set c_phone = ticket.sender_phone | clean_phone %}
+                <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+                  <strong>Phone:</strong> <span>{{ c_phone or ticket.sender_phone or 'Not provided' }}</span>
+                  {% if c_phone %}
+                    <a href="tel:{{ c_phone }}" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 0.75rem; text-decoration: none; color: #0f766e; border-color: #99f6e4;">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                      Call
+                    </a>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="copyPhoneNumber(this, '{{ c_phone }}')" style="padding: 1px 5px; font-size: 0.72rem;">
+                      Copy
+                    </button>
+                  {% endif %}
+                </div>
+              {% else %}
+                <div><strong>Owner:</strong> {{ ticket.sender_name }}</div>
+                {% set c_phone = ticket.sender_phone | clean_phone %}
+                <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+                  <strong>Phone:</strong> <span>{{ c_phone or ticket.sender_phone or 'Not provided' }}</span>
+                  {% if c_phone %}
+                    <a href="tel:{{ c_phone }}" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 0.75rem; text-decoration: none; color: #0f766e; border-color: #99f6e4;">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                      Call
+                    </a>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="copyPhoneNumber(this, '{{ c_phone }}')" style="padding: 1px 5px; font-size: 0.72rem;">
+                      Copy
+                    </button>
+                  {% endif %}
+                </div>
+                <div><strong>Email:</strong> {{ ticket.sender_email }}</div>
+                {% if ticket.license_no %}
+                  <div><strong>License No:</strong> {{ ticket.license_no }}</div>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Right: Message, Reservation details & Admin Reply Form -->
+          <div>
+            <div style="display: grid; grid-template-columns: {% if ticket.reservation_id %}1fr 1fr{% else %}1fr{% endif %}; gap: 14px; margin-bottom: 14px;">
+              <div>
+                <label class="form-label" style="font-size: 0.82rem; text-transform: uppercase; color: var(--text-muted);">
+                  Inquiry Message
+                </label>
+                <div style="background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; font-size: 0.92rem; color: var(--text-dark); white-space: pre-wrap; height: calc(100% - 24px); box-sizing: border-box;">
+                  {{ ticket.message }}
+                </div>
+              </div>
+
+              {% if ticket.reservation_id %}
+                <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-sm); padding: 12px;">
+                  <strong style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem; text-transform: uppercase; color: #92400e; margin-bottom: 8px;">
+                    {{ icon('document', 14) }} Reservation Details
+                  </strong>
+                  <div style="font-size: 0.85rem; line-height: 1.6; color: #78350f;">
+                    <div><strong>Reservation ID:</strong> #{{ ticket.res_id }}</div>
+                    <div><strong>Medicine:</strong> {{ ticket.res_medicine_name }}</div>
+                    <div><strong>Quantity:</strong> {{ ticket.res_quantity }}</div>
+                    <div><strong>Patient Name:</strong> {{ ticket.res_patient_name }}</div>
+                    <div><strong>Pharmacy Name:</strong> {{ ticket.res_pharmacy_name }}</div>
+                    <div>
+                      <strong>Current Status:</strong>
+                      <span class="badge {% if ticket.res_status == 'Rejected' %}badge-rejected{% elif ticket.res_status == 'Expired' %}badge-expired{% else %}badge-info{% endif %}" style="padding: 1px 6px; font-size: 0.72rem;">
+                        {{ ticket.res_status }}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>Rejection Reason:</strong> {{ ticket.res_reject_reason or 'None' }}
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+            </div>
+
+            {% if ticket.status == 'Open' %}
+              <!-- Reply Form -->
+              <form action="{{ url_for('admin_support_reply', ticket_id=ticket.id) }}" method="POST">
+                {{ csrf_field() }}
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label for="reply-{{ ticket.id }}" class="form-label">Type Admin Reply</label>
+                  <textarea id="reply-{{ ticket.id }}" name="admin_reply" rows="3" class="form-control" placeholder="Provide instructions, request updated documents, or explain status..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">
+                  Reply and Mark Resolved
+                </button>
+              </form>
+            {% else %}
+              <!-- Resolved View -->
+              <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: var(--radius-sm); padding: 12px;">
+                <label class="form-label" style="font-size: 0.8rem; text-transform: uppercase; color: #065f46; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">{{ icon('check', 13) }} Admin Reply (Resolved)</label>
+                <p style="font-size: 0.9rem; color: #047857; margin: 0; white-space: pre-wrap;">{{ ticket.admin_reply }}</p>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+{% else %}
+  <div class="card" style="text-align: center; padding: 48px;">
+    <h3 style="color: var(--text-dark); margin-bottom: 8px;">Support Inbox is Empty</h3>
+    <p style="color: var(--text-muted); margin: 0;">No pharmacy support tickets have been submitted yet.</p>
+  </div>
+{% endif %}
+{% endblock %}

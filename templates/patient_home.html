@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}MediFind - Find & Reserve Medicines Near You{% endblock %}
+
+{% block content %}
+<!-- Top Dark Teal Hero Block (PharmEasy Style) -->
+<div class="patient-hero-block">
+  <div class="patient-hero-content">
+    <div class="hero-eyebrow">
+      {% if session.get('user_id') and session.get('user_name') %}
+        HEY THERE, {{ session.get('user_name', '').split()[0] | upper }}
+      {% else %}
+        WELCOME TO MEDIFIND
+      {% endif %}
+    </div>
+    <h1 class="hero-headline">Find your medicine nearby</h1>
+    <p class="hero-tagline">Compare prices. Reserve in seconds.</p>
+
+    <!-- 3 Benefit Cards (2 cols mobile, 3 cols desktop) -->
+    <div class="hero-benefits-grid">
+      <div class="benefit-card">
+        <div class="benefit-icon">
+          {{ icon('card', 22) }}
+        </div>
+        <div class="benefit-text">
+          <strong class="benefit-title">Pay online or cash on delivery</strong>
+          <span class="benefit-desc">Choose how you want to pay</span>
+        </div>
+      </div>
+
+      <div class="benefit-card">
+        <div class="benefit-icon">
+          {{ icon('clock', 22) }}
+        </div>
+        <div class="benefit-text">
+          <strong class="benefit-title">Reserve for 2 hours</strong>
+          <span class="benefit-desc">We hold your medicine for you</span>
+        </div>
+      </div>
+
+      <div class="benefit-card">
+        <div class="benefit-icon">
+          {{ icon('chart', 22) }}
+        </div>
+        <div class="benefit-text">
+          <strong class="benefit-title">Compare and save</strong>
+          <span class="benefit-desc">Prices and same-salt alternatives</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- White Rounded Search Card Overlapping Hero -->
+<div class="hero-overlap-card">
+  <form action="{{ url_for('search') }}" method="GET" id="search-form" class="home-search-row">
+    <div style="flex: 1; position: relative;">
+      <input type="text" name="q" class="home-search-input" placeholder="Search for medicines, e.g. Dolo 650" required autofocus>
+    </div>
+    <input type="hidden" name="lat" id="user-lat" value="0.0">
+    <input type="hidden" name="lng" id="user-lng" value="0.0">
+    <button type="submit" class="btn btn-primary home-search-btn">
+      Search
+    </button>
+  </form>
+
+  <div class="home-location-row">
+    <button type="button" class="btn btn-outline btn-sm" onclick="getUserLocation('user-lat', 'user-lng', 'loc-status')">
+      {{ icon('pin', 16) }} Use My Location
+    </button>
+    <span id="loc-status" style="font-size: 0.85rem; color: var(--text-muted);">Click to detect your location for distance calculation</span>
+  </div>
+
+  <!-- Popular Searches -->
+  <div class="home-popular-tags">
+    <span style="font-weight: 500;">Popular searches: </span>
+    <a href="{{ url_for('search', q='Dolo 650') }}" class="hospital-pill">Dolo 650</a>
+    <a href="{{ url_for('search', q='Azithromycin') }}" class="hospital-pill">Azithromycin</a>
+    <a href="{{ url_for('search', q='Cetirizine') }}" class="hospital-pill">Cetirizine</a>
+    <a href="{{ url_for('search', q='Pan 40') }}" class="hospital-pill">Pan 40</a>
+    <a href="{{ url_for('search', q='Metformin') }}" class="hospital-pill">Metformin</a>
+  </div>
+</div>
+
+<!-- Or you can reach us via row (Hidden if SUPPORT_WHATSAPP is empty) -->
+{% if SUPPORT_WHATSAPP %}
+<div class="reach-us-row">
+  <span class="reach-us-label">Or you can reach us via:</span>
+  <div class="reach-us-actions">
+    <a href="{{ SUPPORT_WHATSAPP | whatsapp_link('Hello, I need help finding a medicine on MediFind.') }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-pill">
+      {{ icon('whatsapp', 15) }}
+      WhatsApp
+    </a>
+    <a href="tel:{{ SUPPORT_WHATSAPP }}" class="btn btn-call-pill">
+      {{ icon('phone', 15) }}
+      Call
+    </a>
+  </div>
+</div>
+{% endif %}
+
+<!-- How It Works Section with 3 Steps -->
+<div class="home-how-section">
+  <h2 class="home-section-title">How It Works</h2>
+  <div class="home-steps-grid">
+    <div class="step-card">
+      <div class="step-badge">1</div>
+      <div class="step-content">
+        <strong class="step-text">Search or upload your prescription</strong>
+        <p class="step-sub">Find specific medicines or submit your doctor's slip directly.</p>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-badge">2</div>
+      <div class="step-content">
+        <strong class="step-text">Compare nearby pharmacies and reserve</strong>
+        <p class="step-sub">View stock, compare prices, and hold your medicine for 2 hours.</p>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-badge">3</div>
+      <div class="step-content">
+        <strong class="step-text">Pick up or get it delivered, and pay your way</strong>
+        <p class="step-sub">Choose counter collection or home delivery, with cash or digital payment.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hospitals Strip (Shown only if hospitals are registered in database) -->
+{% if hospitals %}
+<div class="hospitals-strip">
+  <div class="hospitals-strip-header">
+    <span>{{ icon('store', 16) }} Find Pharmacies Near Hospitals:</span>
+    <small style="color: var(--text-muted); font-weight: normal;">(Click a hospital to view nearby pharmacies)</small>
+  </div>
+  <div class="hospital-tags">
+    {% for h in hospitals %}
+      <a href="{{ url_for('search', q='Dolo 650', hospital_id=h.id, lat=h.lat, lng=h.lng) }}" class="hospital-pill">
+        {{ h.name }}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- 2 Cards: Upload Prescription & Why MediFind -->
+<div class="grid-2" style="margin-top: 24px;">
+  <div class="card" style="border-left: 4px solid var(--primary); display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <h2 class="card-title">Have a Doctor's Prescription?</h2>
+      <p style="color: var(--text-muted); margin-top: 6px; font-size: 0.95rem;">
+        Upload a photo or PDF of your prescription and send it to a pharmacy. The pharmacist checks it before accepting your reservation.
+      </p>
+    </div>
+    <div style="margin-top: 18px;">
+      <a href="{{ url_for('upload_prescription') }}" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px;">
+        {{ icon('upload', 18) }} Upload Prescription Now
+      </a>
+    </div>
+  </div>
+
+  <div class="card" style="border-left: 4px solid #2563eb;">
+    <h2 class="card-title">How MediFind Protects Patients</h2>
+    <ul style="margin-top: 10px; margin-left: 18px; color: var(--text-muted); font-size: 0.92rem; line-height: 1.7;">
+      <li><strong>Verified Pharmacies:</strong> Only government-licensed, admin-approved medical stores can join.</li>
+      <li><strong>Transparent Stock & Pricing:</strong> Live quantity and price comparison with generic alternatives.</li>
+      <li><strong>2-Hour Reservation Hold:</strong> Your medicine is reserved at the counter so you don't return empty-handed.</li>
+      <li><strong>Pickup or Home Delivery:</strong> Choose convenient store pickup or doorstep delivery.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

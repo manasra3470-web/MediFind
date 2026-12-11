@@ -1,0 +1,33 @@
+# Local environment variables and credentials
+.env
+.env.local
+.env.*.local
+
+# Local SQLite databases
+medifind.db
+medifind.db-shm
+medifind.db-wal
+database.db
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Uploaded prescriptions, pharmacy licenses, and private files
+private_uploads/
+static/uploads/
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

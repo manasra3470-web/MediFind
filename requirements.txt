@@ -1,0 +1,5 @@
+Flask
+Pillow
+Werkzeug
+pytesseract
+python-dotenv

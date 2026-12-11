@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Receipt - Order #{{ order.id }} - MediFind{% endblock %}
+
+{% block content %}
+<style>
+  @media print {
+    .navbar, .footer, .flash-container, .no-print {
+      display: none !important;
+    }
+    body {
+      background: #ffffff !important;
+      color: #000000 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .receipt-container {
+      box-shadow: none !important;
+      border: 1px solid #ddd !important;
+      margin: 0 auto !important;
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+  }
+
+  .receipt-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 16px;
+    margin-bottom: 20px;
+  }
+  .receipt-table th, .receipt-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+    font-size: 0.92rem;
+  }
+  .receipt-table th {
+    background-color: #f8fafc;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+  }
+</style>
+
+<div style="max-width: 680px; margin: 30px auto;">
+  
+  <!-- Action toolbar (hidden when printed) -->
+  <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    {% if session.get('role') == 'patient' %}
+      <a href="{{ url_for('my_reservations') }}" class="btn btn-outline btn-sm">&larr; Back to Reservations</a>
+    {% elif session.get('role') == 'pharmacy' %}
+      <a href="{{ url_for('pharmacy_reservations') }}" class="btn btn-outline btn-sm">&larr; Back to Pharmacy Orders</a>
+    {% elif session.get('role') == 'admin' %}
+      <a href="{{ url_for('admin_reservations') }}" class="btn btn-outline btn-sm">&larr; Back to Admin Panel</a>
+    {% else %}
+      <a href="{{ url_for('home') }}" class="btn btn-outline btn-sm">&larr; Home</a>
+    {% endif %}
+
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()" style="display: inline-flex; align-items: center; gap: 6px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+        <rect x="6" y="14" width="12" height="8"></rect>
+      </svg>
+      Print Receipt
+    </button>
+  </div>
+
+  <!-- Receipt Document Card -->
+  <div class="card receipt-container" style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius); padding: 32px; box-shadow: var(--shadow-sm);">
+    
+    <!-- Top Header -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--primary); padding-bottom: 16px; margin-bottom: 20px;">
+      <div>
+        <h2 style="color: var(--primary); font-size: 1.5rem; margin: 0; font-weight: 800;">MediFind</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 2px 0 0 0;">Medicine Reservation & Availability Network</p>
+      </div>
+      <div style="text-align: right;">
+        <span style="display: inline-block; padding: 4px 10px; border-radius: 4px; font-weight: 700; font-size: 0.85rem; 
+          {% if order.payment_status == 'Paid' %}background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0;
+          {% elif order.payment_status == 'Refunded (demo)' %}background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;
+          {% else %}background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa;{% endif %}">
+          {% if order.payment_status == 'Paid' %}PAID{% elif order.payment_status == 'Refunded (demo)' %}REFUNDED (DEMO){% else %}UNPAID{% endif %}
+        </span>
+        <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">
+          Order #<strong>{{ order.id }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metadata Columns -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; font-size: 0.9rem;">
+      <!-- Pharmacy Info -->
+      <div style="background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid var(--border-color);">
+        <strong style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Dispensing Pharmacy</strong>
+        <p style="margin: 4px 0 2px 0; font-weight: 700; color: var(--text-dark);">{{ order.pharmacy_name }}</p>
+        <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">{{ order.pharmacy_address }}</p>
+        {% if order.pharmacy_phone %}
+          <p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.82rem;">Phone: {{ order.pharmacy_phone }}</p>
+        {% endif %}
+      </div>
+
+      <!-- Patient & Order Details -->
+      <div style="background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid var(--border-color);">
+        <strong style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Customer & Order Info</strong>
+        <p style="margin: 4px 0 2px 0; font-weight: 700; color: var(--text-dark);">{{ order.patient_name }}</p>
+        <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">Date: {{ order.created_at }}</p>
+        <p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.85rem;">Fulfillment: <strong style="text-transform: capitalize;">{{ order.delivery_type }}</strong></p>
+        {% if order.delivery_type == 'delivery' and order.address %}
+          <p style="margin: 2px 0 0 0; color: var(--text-muted); font-size: 0.82rem;">Delivery: {{ order.address }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Medicines Table -->
+    <table class="receipt-table">
+      <thead>
+        <tr>
+          <th>Medicine</th>
+          <th style="text-align: center;">Quantity</th>
+          <th style="text-align: right;">Unit Price</th>
+          <th style="text-align: right;">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <strong>{{ order.medicine_name }}</strong>
+            {% if order.medicine_salt %}
+              <br><small style="color: var(--text-muted);">Composition: {{ order.medicine_salt }}</small>
+            {% endif %}
+          </td>
+          <td style="text-align: center;">{{ order.quantity }}</td>
+          <td style="text-align: right;">₹{{ "%.2f"|format(order.unit_price or 0) }}</td>
+          <td style="text-align: right; font-weight: 600;">₹{{ "%.2f"|format(total_amount) }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3" style="text-align: right; font-weight: 700; font-size: 1rem; border-top: 2px solid var(--border-color); padding-top: 12px;">Grand Total:</td>
+          <td style="text-align: right; font-weight: 800; font-size: 1.15rem; color: var(--primary); border-top: 2px solid var(--border-color); padding-top: 12px;">
+            ₹{{ "%.2f"|format(total_amount) }}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- Payment & Transaction Details -->
+    <div style="background: #fafaf9; border: 1px solid var(--border-color); border-radius: 6px; padding: 14px 16px; margin-top: 16px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; font-size: 0.88rem;">
+        <div>
+          <span style="color: var(--text-muted); display: block; font-size: 0.78rem; text-transform: uppercase;">Payment Method:</span>
+          <strong>{{ order.payment_method or 'Pay at pharmacy' }}</strong>
+        </div>
+        <div>
+          <span style="color: var(--text-muted); display: block; font-size: 0.78rem; text-transform: uppercase;">Payment Status:</span>
+          <strong style="{% if order.payment_status == 'Paid' %}color: #15803d;{% elif order.payment_status == 'Refunded (demo)' %}color: #64748b;{% else %}color: #ea580c;{% endif %}">
+            {{ order.payment_status or 'Unpaid' }}
+          </strong>
+        </div>
+        {% if order.transaction_id %}
+          <div>
+            <span style="color: var(--text-muted); display: block; font-size: 0.78rem; text-transform: uppercase;">Transaction ID:</span>
+            <code style="font-family: monospace; font-size: 0.9rem; background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">{{ order.transaction_id }}</code>
+          </div>
+        {% endif %}
+        {% if order.paid_at %}
+          <div>
+            <span style="color: var(--text-muted); display: block; font-size: 0.78rem; text-transform: uppercase;">Paid At:</span>
+            <span>{{ order.paid_at }}</span>
+          </div>
+        {% endif %}
+        <div>
+          <span style="color: var(--text-muted); display: block; font-size: 0.78rem; text-transform: uppercase;">Order Status:</span>
+          <strong>{{ order.status }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rating Section on Receipt for Completed or Delivered Orders -->
+    {% if order.status in ['Completed', 'Delivered'] and session.get('role') == 'patient' and session.get('user_id') == order.patient_id %}
+      <div class="no-print" style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 16px;">
+        {% if order.stars %}
+          <div style="background: #fefce8; border: 1px solid #fef08a; padding: 12px 16px; border-radius: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 0.88rem; font-weight: 700; color: #854d0e;">Your review: {{ order.stars }} star{{ 's' if order.stars != 1 else '' }}</span>
+            <span style="color: #f59e0b; display: inline-flex; align-items: center; gap: 2px;">
+              {% for s in range(order.stars) %}{{ icon('star', 16, filled=True) }}{% endfor %}
+            </span>
+            {% if order.comment %}
+              <span style="font-size: 0.85rem; color: var(--text-dark); margin-left: 8px; font-style: italic;">
+                &ldquo;{{ order.comment }}&rdquo;
+              </span>
+            {% endif %}
+          </div>
+        {% else %}
+          <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; padding: 16px;">
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-dark); margin: 0 0 8px 0; display: flex; align-items: center; gap: 6px;">
+              {{ icon('star', 16, filled=True) }} Rate this pharmacy
+            </h4>
+            <form action="{{ url_for('rate_reservation', reservation_id=order.id) }}" method="POST">
+              {{ csrf_field() }}
+              <label style="font-size: 0.85rem; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                How was your experience with {{ order.pharmacy_name }}?
+              </label>
+              <div class="star-rating" style="margin-bottom: 12px;">
+                <input type="radio" id="receipt-star-5" name="stars" value="5" required>
+                <label for="receipt-star-5" title="5 stars">&#9733;</label>
+                <input type="radio" id="receipt-star-4" name="stars" value="4">
+                <label for="receipt-star-4" title="4 stars">&#9733;</label>
+                <input type="radio" id="receipt-star-3" name="stars" value="3">
+                <label for="receipt-star-3" title="3 stars">&#9733;</label>
+                <input type="radio" id="receipt-star-2" name="stars" value="2">
+                <label for="receipt-star-2" title="2 stars">&#9733;</label>
+                <input type="radio" id="receipt-star-1" name="stars" value="1">
+                <label for="receipt-star-1" title="1 star">&#9733;</label>
+              </div>
+              <div class="form-group" style="margin-bottom: 12px;">
+                <textarea name="comment" maxlength="200" class="form-control" rows="2" placeholder="Write an optional review (up to 200 characters)..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Submit Review</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <!-- Footer Note -->
+    <div style="margin-top: 24px; text-align: center; font-size: 0.8rem; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 14px;">
+      <p style="margin: 0;">Thank you for using MediFind. This is an electronic order receipt generated for your records.</p>
+      <p style="margin: 4px 0 0 0;">Customer Support: MediFind Helpdesk</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var starRatings = document.querySelectorAll('.star-rating');
+    starRatings.forEach(function(rating) {
+      var labels = rating.querySelectorAll('label');
+      labels.forEach(function(lbl) {
+        lbl.addEventListener('touchend', function(e) {
+          e.preventDefault();
+          var targetId = lbl.getAttribute('for');
+          var radio = document.getElementById(targetId);
+          if (radio) {
+            radio.checked = true;
+          }
+        });
+      });
+    });
+  });
+</script>
+{% endblock %}

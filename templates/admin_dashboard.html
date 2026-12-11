@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Admin Dashboard - MediFind{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Admin Control Panel</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Monitor platform metrics, review pharmacy applications, and oversee platform activity.</p>
+  </div>
+  <div style="display: flex; gap: 8px;">
+    <a href="{{ url_for('admin_ticker') }}" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 6px;">
+      {{ icon('bell', 15) }} Manage Ticker
+    </a>
+    <a href="{{ url_for('admin_applications') }}" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px;">
+      {{ icon('shield', 15) }} Review Applications ({% if stats.pending_pharmacies > 0 %}{{ stats.pending_pharmacies }}{% else %}0{% endif %})
+    </a>
+  </div>
+</div>
+
+<!-- 6 Statistical Overview Cards -->
+<div class="grid-3" style="margin-bottom: 24px;">
+  <div class="stat-card">
+    <div class="stat-label">Total Registered Pharmacies</div>
+    <div class="stat-number">{{ stats.total_pharmacies }}</div>
+    <div class="form-text">All partner pharmacies in MediFind</div>
+  </div>
+
+  <div class="stat-card orange">
+    <div class="stat-label">Pending Applications</div>
+    <div class="stat-number">{{ stats.pending_pharmacies }}</div>
+    <div class="form-text">Stores waiting for your verification</div>
+  </div>
+
+  <div class="stat-card green">
+    <div class="stat-label">Approved Pharmacies</div>
+    <div class="stat-number">{{ stats.approved_pharmacies }}</div>
+    <div class="form-text">Active stores serving patients</div>
+  </div>
+
+  <div class="stat-card red">
+    <div class="stat-label">Rejected Pharmacies</div>
+    <div class="stat-number">{{ stats.rejected_pharmacies }}</div>
+    <div class="form-text">Applications rejected by admin</div>
+  </div>
+
+  <div class="stat-card blue">
+    <div class="stat-label">Total Patients</div>
+    <div class="stat-number">{{ stats.total_patients }}</div>
+    <div class="form-text">Registered patient accounts</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Total Medicine Reservations</div>
+    <div class="stat-number">{{ stats.total_reservations }}</div>
+    <div class="form-text">All orders and reservations made</div>
+  </div>
+
+  <div class="stat-card {% if stats.open_tickets and stats.open_tickets > 0 %}orange{% endif %}">
+    <div class="stat-label">Open Support Tickets</div>
+    <div class="stat-number">{{ stats.open_tickets if stats.open_tickets is defined else 0 }}</div>
+    <div class="form-text">
+      <a href="{{ url_for('admin_support') }}" style="color: var(--primary); font-weight: 600;">View Support Inbox &rarr;</a>
+    </div>
+  </div>
+
+  <div class="stat-card {% if stats.blocked_uploads and stats.blocked_uploads > 0 %}red{% endif %}">
+    <div class="stat-label">Blocked Uploads</div>
+    <div class="stat-number">{{ stats.blocked_uploads if stats.blocked_uploads is defined else 0 }}</div>
+    <div class="form-text">
+      <a href="{{ url_for('admin_blocked_uploads') }}" style="color: var(--primary); font-weight: 600;">View Blocked Uploads &rarr;</a>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Scrolling Strip / Ticker Card -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header" style="display: flex; align-items: center; justify-content: space-between;">
+    <h2 class="card-title" style="display: flex; align-items: center; gap: 8px;">
+      {{ icon('bell', 18) }}
+      Top Scrolling Strip (Announcement Ticker)
+    </h2>
+    <a href="{{ url_for('admin_ticker') }}" class="btn btn-primary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;">
+      Open Ticker Manager &rarr;
+    </a>
+  </div>
+  <div style="padding: 16px;">
+    <p style="font-size: 0.92rem; color: var(--text-dark); margin-bottom: 8px;">
+      Customize messages, set scroll speed (slow, normal, fast), or toggle the strip visibility.
+    </p>
+    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+      <a href="{{ url_for('admin_ticker') }}" class="btn btn-outline btn-sm">
+        Add & Edit Messages (Max 10)
+      </a>
+      <span style="font-size: 0.85rem; color: var(--text-muted);">
+        Shows only admin messages with pause-on-hover and speed control.
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Link Actions & Recent Applications -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Pending Pharmacy Approvals</h2>
+      <a href="{{ url_for('admin_applications') }}" class="btn btn-outline btn-sm">View All</a>
+    </div>
+
+    {% if pending_list %}
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Pharmacy Name</th>
+              <th>Owner & Contact</th>
+              <th>License No</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in pending_list %}
+              <tr>
+                <td><strong>{{ item.name }}</strong><br><small style="color: var(--text-muted);">{{ item.address }}</small></td>
+                <td>{{ item.owner_name }}<br><small>{{ item.phone }}</small></td>
+                <td><code>{{ item.license_no }}</code></td>
+                <td>
+                  <a href="{{ url_for('admin_applications') }}" class="btn btn-primary btn-sm">Review</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 30px; color: var(--text-muted);">
+        <p>No pending pharmacy applications at this moment.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Quick Administration Links</h2>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <a href="{{ url_for('admin_ticker') }}" class="btn btn-secondary" style="justify-content: flex-start; text-align: left; padding: 14px; display: flex; align-items: flex-start; gap: 10px;">
+        <span style="color: var(--primary); margin-top: 2px;">{{ icon('bell', 20) }}</span>
+        <div>
+          <strong>Manage Scrolling Ticker Strip</strong>
+          <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Master toggle, speed choice, reordering, and messages list</span>
+        </div>
+      </a>
+      <a href="{{ url_for('admin_applications') }}" class="btn btn-secondary" style="justify-content: flex-start; text-align: left; padding: 14px; display: flex; align-items: flex-start; gap: 10px;">
+        <span style="color: var(--primary); margin-top: 2px;">{{ icon('document', 20) }}</span>
+        <div>
+          <strong>Manage Pharmacy Applications</strong>
+          <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Approve or reject new pharmacy registration requests</span>
+        </div>
+      </a>
+      <a href="{{ url_for('admin_pharmacies') }}" class="btn btn-secondary" style="justify-content: flex-start; text-align: left; padding: 14px; display: flex; align-items: flex-start; gap: 10px;">
+        <span style="color: var(--primary); margin-top: 2px;">{{ icon('store', 20) }}</span>
+        <div>
+          <strong>View All Pharmacies & Suspensions</strong>
+          <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Suspend or reactivate any pharmacy</span>
+        </div>
+      </a>
+      <a href="{{ url_for('admin_patients') }}" class="btn btn-secondary" style="justify-content: flex-start; text-align: left; padding: 14px; display: flex; align-items: flex-start; gap: 10px;">
+        <span style="color: var(--primary); margin-top: 2px;">{{ icon('user', 20) }}</span>
+        <div>
+          <strong>View Registered Patients</strong>
+          <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Inspect list of all registered patients</span>
+        </div>
+      </a>
+      <a href="{{ url_for('admin_reservations') }}" class="btn btn-secondary" style="justify-content: flex-start; text-align: left; padding: 14px; display: flex; align-items: flex-start; gap: 10px;">
+        <span style="color: var(--primary); margin-top: 2px;">{{ icon('pill', 20) }}</span>
+        <div>
+          <strong>System-wide Reservations Log</strong>
+          <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Track all medicine reservations, deliveries, and statuses</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

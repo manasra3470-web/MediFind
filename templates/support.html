@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Help & Support - MediFind{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Help & Support</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Submit an inquiry or report an issue regarding your reservations or account.</p>
+  </div>
+  <div>
+    {% if session.get('role') == 'patient' %}
+      <a href="{{ url_for('my_reservations') }}" class="btn btn-secondary btn-sm">&larr; My Reservations</a>
+    {% elif session.get('role') == 'pharmacy' %}
+      <a href="{{ url_for('pharmacy_dashboard') }}" class="btn btn-secondary btn-sm">&larr; Dashboard</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2" style="align-items: start; gap: 24px;">
+  <!-- Left: Create Support Ticket Form -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Raise a Support Ticket</h2>
+        <span class="card-subtitle">Our administrator will review your message and reply promptly.</span>
+      </div>
+    </div>
+
+    {% if prefilled_reservation_id %}
+      <div style="background-color: #f0fdfa; border: 1px solid #99f6e4; border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 16px; font-size: 0.88rem; color: #0f766e; display: flex; align-items: center; gap: 6px;">
+        {{ icon('pin', 14) }} <strong>Linked Reservation:</strong> This ticket is attached to Order #{{ prefilled_reservation_id }}.
+      </div>
+    {% endif %}
+
+    <form action="{{ url_for('support_submit') }}" method="POST">
+      {{ csrf_field() }}
+      {% if prefilled_reservation_id %}
+        <input type="hidden" name="reservation_id" value="{{ prefilled_reservation_id }}">
+      {% endif %}
+
+      <div class="form-group" style="margin-bottom: 16px;">
+        <label for="subject" class="form-label">Subject</label>
+        <input type="text" id="subject" name="subject" class="form-control" value="{{ prefilled_subject }}" placeholder="Brief summary of your inquiry..." required>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 18px;">
+        <label for="message" class="form-label">Message Details</label>
+        <textarea id="message" name="message" class="form-control" rows="5" placeholder="Explain your question or reason in detail..." required></textarea>
+        <span class="form-text">You can edit this message before submitting.</span>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%;">
+        Submit Ticket
+      </button>
+    </form>
+  </div>
+
+  <!-- Right: User's Own Tickets List -->
+  <div>
+    <div class="card" style="padding: 20px;">
+      <h2 class="card-title" style="margin-bottom: 4px;">Your Support Tickets</h2>
+      <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 16px;">Track the status of tickets you have submitted.</p>
+
+      {% if tickets %}
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          {% for t in tickets %}
+            <div style="background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 14px; border-left: 4px solid {% if t.status == 'Open' %}#f59e0b{% else %}#10b981{% endif %};">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px;">
+                <div>
+                  <strong style="color: var(--text-dark); font-size: 0.95rem;">#{{ t.id }}: {{ t.subject }}</strong>
+                  <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
+                    Submitted on {{ t.created_at }}
+                    {% if t.reservation_id %}
+                      &bull; <span style="color: var(--primary); font-weight: 600;">Reservation #{{ t.reservation_id }}</span>
+                    {% endif %}
+                  </div>
+                </div>
+                <div>
+                  {% if t.status == 'Open' %}
+                    <span class="badge badge-warning">Open</span>
+                  {% else %}
+                    <span class="badge badge-success">Resolved</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div style="font-size: 0.88rem; color: var(--text-dark); background: #f8fafc; border: 1px solid var(--border-color); border-radius: 4px; padding: 10px; margin-bottom: 8px; white-space: pre-wrap;">
+                {{ t.message }}
+              </div>
+
+              {% if t.admin_reply %}
+                <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 4px; padding: 10px;">
+                  <strong style="display: flex; align-items: center; gap: 4px; font-size: 0.8rem; text-transform: uppercase; color: #065f46; margin-bottom: 4px;">
+                    {{ icon('check', 13) }} Admin Reply:
+                  </strong>
+                  <div style="font-size: 0.88rem; color: #047857; white-space: pre-wrap;">
+                    {{ t.admin_reply }}
+                  </div>
+                </div>
+              {% else %}
+                <div style="font-size: 0.82rem; color: var(--text-muted); font-style: italic; display: inline-flex; align-items: center; gap: 6px;">
+                  {{ icon('clock', 13) }} Waiting for admin response...
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="text-align: center; padding: 32px 16px; background: #f8fafc; border: 1px dashed var(--border-color); border-radius: var(--radius-sm);">
+          <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem;">You haven't submitted any support tickets yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

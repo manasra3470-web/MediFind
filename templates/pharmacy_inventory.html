@@ -1,0 +1,568 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Manage Inventory - {{ pharmacy.name }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Store Inventory Management</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Manage medicine stock levels, selling prices, and monitor expiry dates.</p>
+  </div>
+  <a href="{{ url_for('pharmacy_dashboard') }}" class="btn btn-secondary btn-sm">&larr; Back to Dashboard</a>
+</div>
+
+<!-- Add Stock Card -->
+<!-- Add Stock Card -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">+ Add Medicine to Store Stock</h2>
+    <p class="card-subtitle">Choose an existing catalog medicine or register a brand-new medicine</p>
+  </div>
+
+  <!-- Mode Selector Buttons -->
+  <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+    <button type="button" id="tab-existing-btn" class="btn btn-primary btn-sm" onclick="switchStockMode('existing')">
+      Select existing medicine
+    </button>
+    <button type="button" id="tab-new-btn" class="btn btn-outline btn-sm" onclick="switchStockMode('new')">
+      Add new medicine
+    </button>
+  </div>
+
+  <!-- Option A: Select Existing Medicine Form -->
+  <div id="box-existing-medicine">
+    <form action="{{ url_for('pharmacy_add_inventory') }}" method="POST">
+      {{ csrf_field() }}
+      <div class="grid-4">
+        <div class="form-group" style="grid-column: span 2;">
+          <label for="medicine_id" class="form-label">Select Medicine</label>
+          <select id="medicine_id" name="medicine_id" class="form-control" required onchange="handleExistingMedChange(this)">
+            <option value="">-- Choose Medicine from Catalog --</option>
+            {% for med in catalog_medicines %}
+              <option value="{{ med.id }}" data-mrp="{{ med.price_mrp }}" data-rx="{{ med.needs_prescription }}">
+                {{ med.name }} (Salt: {{ med.salt }}) - MRP: ₹{{ "%.2f"|format(med.price_mrp) }}
+                {% if med.needs_prescription %} [Rx Required]{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+          <div id="existing-rx-container" style="margin-top: 8px; font-size: 0.88rem; display: none;">
+            <span style="font-weight: 600; color: var(--text-dark);">Prescription requirement:</span>
+            <span id="existing-rx-text" style="margin-left: 6px; padding: 2px 8px; border-radius: 4px; font-weight: 600;"></span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="quantity" class="form-label">Available Quantity</label>
+          <input type="number" id="quantity" name="quantity" min="0" class="form-control" placeholder="e.g. 50" required>
+        </div>
+
+        <div class="form-group">
+          <label for="price" class="form-label">Selling Price (₹)</label>
+          <input type="number" step="0.01" id="price" name="price" min="0.01" class="form-control" placeholder="e.g. 28.00" required>
+        </div>
+      </div>
+
+      <div class="grid-2" style="align-items: flex-end;">
+        <div class="form-group">
+          <label for="expiry_date" class="form-label">Expiry Date (YYYY-MM-DD)</label>
+          <input type="date" id="expiry_date" name="expiry_date" class="form-control" required>
+        </div>
+
+        <div class="form-group">
+          <button type="submit" class="btn btn-primary" style="height: 42px; width: 100%;">+ Add to Inventory</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Option B: Add New Medicine 3-Step Form -->
+  <div id="box-new-medicine" style="display: none;">
+    <form id="new-medicine-form" action="{{ url_for('pharmacy_add_new_medicine') }}" method="POST" onsubmit="return validateNewMedicineSubmit(event)">
+      {{ csrf_field() }}
+      <!-- Step 1: Medicine Details -->
+      <div id="new-med-step-1" class="new-med-step">
+        <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; padding: 12px 16px; margin-bottom: 16px;">
+          <strong style="color: var(--primary);">Step 1 of 3:</strong> <span style="font-weight: 600;">Medicine Details</span>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 16px;">
+          <div class="form-group">
+            <label class="form-label">Medicine Name <span style="color: #dc2626;">*</span></label>
+            <input type="text" id="new_name" name="name" class="form-control" placeholder="e.g. Dolo 650mg Tablet" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Salt / Active Composition <span style="color: #dc2626;">*</span></label>
+            <input type="text" id="new_salt" name="salt" class="form-control" placeholder="e.g. Paracetamol" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Maximum Retail Price (MRP in ₹) <span style="color: #dc2626;">*</span></label>
+            <input type="number" step="0.01" min="0.01" id="new_price_mrp" name="price_mrp" class="form-control" placeholder="e.g. 35.00" required>
+          </div>
+        </div>
+
+        <div id="step-1-err" style="color: #dc2626; font-size: 0.88rem; margin-bottom: 12px; display: none;"></div>
+
+        <div style="display: flex; justify-content: flex-end;">
+          <button type="button" class="btn btn-primary" onclick="goToStep(2)">Next &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Prescription -->
+      <div id="new-med-step-2" class="new-med-step" style="display: none;">
+        <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; padding: 12px 16px; margin-bottom: 16px;">
+          <strong style="color: var(--primary);">Step 2 of 3:</strong> <span style="font-weight: 600;">Prescription</span>
+        </div>
+
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-dark); margin-bottom: 16px;">
+          Does this medicine need a doctor's prescription?
+        </h3>
+
+        <!-- Rx Salt Notice -->
+        <div id="rx-salt-notice" style="display: none; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 12px 16px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 16px; font-weight: 600;">
+          This salt is prescription-only, so it is marked Rx.
+        </div>
+
+        <!-- Two Large Selectable Cards -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 20px;">
+          <!-- Card 1: Prescription required (Rx) -->
+          <label id="card-rx-req" style="display: block; border: 2px solid var(--border-color); border-radius: 8px; padding: 18px 20px; cursor: pointer; transition: all 0.2s ease; background: #fff;" onclick="selectRxCard('1')">
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+              <input type="radio" id="rx-choice-1" name="needs_prescription" value="1" style="width: 18px; height: 18px; margin-top: 3px; accent-color: var(--primary);" onchange="onRxRadioChange()">
+              <div>
+                <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-dark); margin-bottom: 4px;">
+                  Prescription required (Rx)
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4;">
+                  Patients must upload a doctor's prescription to reserve this medicine.
+                </div>
+              </div>
+            </div>
+          </label>
+
+          <!-- Card 2: No prescription needed -->
+          <label id="card-rx-none" style="display: block; border: 2px solid var(--border-color); border-radius: 8px; padding: 18px 20px; cursor: pointer; transition: all 0.2s ease; background: #fff;" onclick="selectRxCard('0')">
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+              <input type="radio" id="rx-choice-0" name="needs_prescription" value="0" style="width: 18px; height: 18px; margin-top: 3px; accent-color: var(--primary);" onchange="onRxRadioChange()">
+              <div>
+                <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-dark); margin-bottom: 4px;">
+                  No prescription needed
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4;">
+                  Patients can reserve this medicine without a prescription.
+                </div>
+              </div>
+            </div>
+          </label>
+        </div>
+
+        <div id="step-2-err" style="color: #dc2626; font-size: 0.88rem; margin-bottom: 12px; display: none;"></div>
+
+        <div style="display: flex; justify-content: space-between;">
+          <button type="button" class="btn btn-secondary" onclick="goToStep(1)">&larr; Back</button>
+          <button type="button" id="btn-step-2-next" class="btn btn-primary" onclick="goToStep(3)" disabled>Next &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Stock details -->
+      <div id="new-med-step-3" class="new-med-step" style="display: none;">
+        <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; padding: 12px 16px; margin-bottom: 16px;">
+          <strong style="color: var(--primary);">Step 3 of 3:</strong> <span style="font-weight: 600;">Stock details</span>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 16px;">
+          <div class="form-group">
+            <label class="form-label">Available Quantity <span style="color: #dc2626;">*</span></label>
+            <input type="number" id="new_quantity" name="quantity" min="0" class="form-control" placeholder="e.g. 50" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Selling Price (₹) <span style="color: #dc2626;">*</span></label>
+            <input type="number" step="0.01" min="0.01" id="new_selling_price" name="price" class="form-control" placeholder="Must be &le; MRP" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Expiry Date <span style="color: #dc2626;">*</span></label>
+            <input type="date" id="new_expiry_date" name="expiry_date" class="form-control" required>
+          </div>
+        </div>
+
+        <div id="step-3-err" style="color: #dc2626; font-size: 0.88rem; margin-bottom: 12px; display: none;"></div>
+
+        <div style="display: flex; justify-content: space-between;">
+          <button type="button" class="btn btn-secondary" onclick="goToStep(2)">&larr; Back</button>
+          <button type="submit" class="btn btn-primary">+ Add medicine to stock</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Current Inventory Table -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Current Medicines in Stock ({{ inventory|length }})</h2>
+  </div>
+
+  {% if inventory %}
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Medicine Name & Salt</th>
+            <th>Stock Status</th>
+            <th>Quantity</th>
+            <th>Selling Price</th>
+            <th>Expiry Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in inventory %}
+            <tr class="{% if item.is_expired or item.is_expiring_soon %}row-expired{% elif item.quantity < 10 %}row-low-stock{% endif %}">
+              <td>
+                <strong>{{ item.medicine_name }}</strong>
+                {% if item.needs_prescription %}
+                  <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 700; padding: 2px 6px; font-size: 0.75rem;">Rx</span>
+                {% else %}
+                  <span class="badge" style="background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; font-size: 0.75rem; padding: 2px 6px;">No Rx</span>
+                {% endif %}
+                {% if item.added_by_pharmacy_id == pharmacy.id %}
+                  <form action="{{ url_for('pharmacy_toggle_medicine_rx', medicine_id=item.medicine_id) }}" method="POST" style="display: inline; margin-left: 6px;">
+                    {{ csrf_field() }}
+                    <button type="submit" style="background: none; border: none; padding: 0; color: var(--primary); text-decoration: underline; font-size: 0.78rem; cursor: pointer;" title="Change prescription requirement">Change</button>
+                  </form>
+                {% endif %}
+                <br>
+                <small style="color: var(--text-muted);">Salt: {{ item.salt }}</small>
+              </td>
+              <td>
+                {% if item.quantity == 0 %}
+                  <span class="badge badge-danger">Out of Stock</span>
+                {% elif item.quantity < 10 %}
+                  <span class="badge badge-warning">Low Stock</span>
+                {% else %}
+                  <span class="badge badge-success">In Stock</span>
+                {% endif %}
+
+                {% if item.is_expired %}
+                  <br><span class="badge badge-danger" style="margin-top: 4px;">Expired</span>
+                {% elif item.is_expiring_soon %}
+                  <br><span class="badge badge-warning" style="margin-top: 4px;">Expiring Soon</span>
+                {% endif %}
+              </td>
+              <td>
+                <input type="number" id="inv-qty-{{ item.id }}" value="{{ item.quantity }}" min="0" style="width: 70px; padding: 4px 6px; border: 1px solid var(--border-color); border-radius: 4px;" onchange="onInventoryFieldChange({{ item.id }})" oninput="onInventoryFieldChange({{ item.id }})">
+              </td>
+              <td>
+                <input type="number" step="0.01" id="inv-price-{{ item.id }}" value="{{ '%.2f'|format(item.price) }}" min="0.01" style="width: 80px; padding: 4px 6px; border: 1px solid var(--border-color); border-radius: 4px;" onchange="onInventoryFieldChange({{ item.id }})" oninput="onInventoryFieldChange({{ item.id }})">
+              </td>
+              <td>
+                <input type="date" id="inv-exp-{{ item.id }}" value="{{ item.expiry_date }}" style="padding: 4px 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.85rem;" onchange="onInventoryFieldChange({{ item.id }})">
+              </td>
+              <td>
+                <form action="{{ url_for('pharmacy_delete_inventory', item_id=item.id) }}" method="POST" style="display:inline;">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Remove this medicine from your stock?');" title="Remove this medicine" style="display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px;">{{ icon('x', 13) }}</button>
+                </form>
+                <span id="inv-status-{{ item.id }}" style="margin-left: 6px; font-size: 0.82rem; font-weight: 600; vertical-align: middle;"></span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div style="text-align: center; padding: 48px; color: var(--text-muted);">
+      <p>No medicines in your inventory yet. Use the form above to add your first medicine!</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+  // Common prescription-only salts for automated client-side locking
+  var RX_ONLY_SALTS = [
+    "amoxicillin", "azithromycin", "ciprofloxacin", "cefixime", "doxycycline",
+    "metformin", "glimepiride",
+    "amlodipine", "telmisartan", "losartan",
+    "prednisolone", "dexamethasone",
+    "pantoprazole"
+  ];
+
+  function checkIsRxOnlySalt(salt) {
+    if (!salt) return false;
+    var s = salt.toLowerCase();
+    for (var i = 0; i < RX_ONLY_SALTS.length; i++) {
+      if (s.indexOf(RX_ONLY_SALTS[i]) !== -1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function selectRxCard(val) {
+    var radio1 = document.getElementById('rx-choice-1');
+    var radio0 = document.getElementById('rx-choice-0');
+    var nextBtn = document.getElementById('btn-step-2-next');
+    if (val === '0' && radio0 && radio0.disabled) {
+      return;
+    }
+    if (val === '1' && radio1) {
+      radio1.checked = true;
+      if (radio0) radio0.checked = false;
+    } else if (val === '0' && radio0) {
+      radio0.checked = true;
+      if (radio1) radio1.checked = false;
+    }
+    updateCardStyles();
+    if (nextBtn) nextBtn.disabled = false;
+    var err2 = document.getElementById('step-2-err');
+    if (err2) err2.style.display = 'none';
+  }
+
+  function onRxRadioChange() {
+    updateCardStyles();
+    var radio1 = document.getElementById('rx-choice-1');
+    var radio0 = document.getElementById('rx-choice-0');
+    var nextBtn = document.getElementById('btn-step-2-next');
+    if (nextBtn) {
+      nextBtn.disabled = !(radio1 && radio1.checked || radio0 && radio0.checked);
+    }
+  }
+
+  function updateCardStyles() {
+    var radio1 = document.getElementById('rx-choice-1');
+    var radio0 = document.getElementById('rx-choice-0');
+    var card1 = document.getElementById('card-rx-req');
+    var card0 = document.getElementById('card-rx-none');
+
+    if (card1 && radio1) {
+      if (radio1.checked) {
+        card1.style.borderColor = '#d97706';
+        card1.style.backgroundColor = '#fffbeb';
+      } else {
+        card1.style.borderColor = 'var(--border-color)';
+        card1.style.backgroundColor = '#fff';
+      }
+    }
+
+    if (card0 && radio0) {
+      if (radio0.checked) {
+        card0.style.borderColor = '#16a34a';
+        card0.style.backgroundColor = '#f0fdf4';
+      } else {
+        card0.style.borderColor = 'var(--border-color)';
+        card0.style.backgroundColor = '#fff';
+      }
+    }
+  }
+
+  function switchStockMode(mode) {
+    var boxExist = document.getElementById('box-existing-medicine');
+    var boxNew = document.getElementById('box-new-medicine');
+    var btnExist = document.getElementById('tab-existing-btn');
+    var btnNew = document.getElementById('tab-new-btn');
+
+    if (mode === 'existing') {
+      boxExist.style.display = 'block';
+      boxNew.style.display = 'none';
+      btnExist.className = 'btn btn-primary btn-sm';
+      btnNew.className = 'btn btn-outline btn-sm';
+    } else {
+      boxExist.style.display = 'none';
+      boxNew.style.display = 'block';
+      btnExist.className = 'btn btn-outline btn-sm';
+      btnNew.className = 'btn btn-primary btn-sm';
+    }
+  }
+
+  function goToStep(stepNum) {
+    // Validate current step before moving forward
+    if (stepNum === 2) {
+      var name = document.getElementById('new_name').value.trim();
+      var salt = document.getElementById('new_salt').value.trim();
+      var mrp = parseFloat(document.getElementById('new_price_mrp').value);
+      var err1 = document.getElementById('step-1-err');
+
+      if (!name || !salt || isNaN(mrp) || mrp <= 0) {
+        err1.innerText = "Please provide medicine name, composition, and an MRP greater than 0.";
+        err1.style.display = "block";
+        return;
+      }
+      err1.style.display = "none";
+
+      // When transitioning into Step 2, run safety check on the entered salt
+      var isRxOnly = checkIsRxOnlySalt(salt);
+      var notice = document.getElementById('rx-salt-notice');
+      var radio1 = document.getElementById('rx-choice-1');
+      var radio0 = document.getElementById('rx-choice-0');
+      var card0 = document.getElementById('card-rx-none');
+      var nextBtn = document.getElementById('btn-step-2-next');
+
+      if (isRxOnly) {
+        radio1.checked = true;
+        radio0.checked = false;
+        radio0.disabled = true;
+        card0.style.opacity = '0.5';
+        card0.style.cursor = 'not-allowed';
+        if (notice) {
+          notice.innerText = "This salt is prescription-only, so it is marked Rx.";
+          notice.style.display = 'block';
+        }
+        updateCardStyles();
+        if (nextBtn) nextBtn.disabled = false;
+      } else {
+        radio0.disabled = false;
+        card0.style.opacity = '1';
+        card0.style.cursor = 'pointer';
+        if (notice) notice.style.display = 'none';
+        updateCardStyles();
+        if (nextBtn) nextBtn.disabled = !(radio1.checked || radio0.checked);
+      }
+
+    } else if (stepNum === 3) {
+      var rxRadios = document.querySelectorAll('input[name="needs_prescription"]:checked');
+      var err2 = document.getElementById('step-2-err');
+      if (rxRadios.length === 0) {
+        err2.innerText = "Please select whether a prescription is required.";
+        err2.style.display = "block";
+        return;
+      }
+      err2.style.display = "none";
+    }
+
+    document.getElementById('new-med-step-1').style.display = stepNum === 1 ? 'block' : 'none';
+    document.getElementById('new-med-step-2').style.display = stepNum === 2 ? 'block' : 'none';
+    document.getElementById('new-med-step-3').style.display = stepNum === 3 ? 'block' : 'none';
+  }
+
+  function validateNewMedicineSubmit(e) {
+    var mrp = parseFloat(document.getElementById('new_price_mrp').value);
+    var sp = parseFloat(document.getElementById('new_selling_price').value);
+    var exp = document.getElementById('new_expiry_date').value;
+    var err3 = document.getElementById('step-3-err');
+
+    if (isNaN(sp) || sp <= 0) {
+      err3.innerText = "Please enter a valid selling price.";
+      err3.style.display = "block";
+      e.preventDefault();
+      return false;
+    }
+    if (sp > mrp) {
+      err3.innerText = "Selling price cannot be higher than MRP (₹" + mrp.toFixed(2) + ").";
+      err3.style.display = "block";
+      e.preventDefault();
+      return false;
+    }
+    if (!exp) {
+      err3.innerText = "Please select an expiry date.";
+      err3.style.display = "block";
+      e.preventDefault();
+      return false;
+    }
+    var expDate = new Date(exp + "T00:00:00");
+    var today = new Date();
+    today.setHours(0,0,0,0);
+    if (expDate <= today) {
+      err3.innerText = "Expiry date must be a future date.";
+      err3.style.display = "block";
+      e.preventDefault();
+      return false;
+    }
+    err3.style.display = "none";
+  }
+
+  // Handle read-only prescription requirement text when selecting existing medicine
+  function handleExistingMedChange(selectEl) {
+    var opt = selectEl.options[selectEl.selectedIndex];
+    var rxContainer = document.getElementById('existing-rx-container');
+    var rxText = document.getElementById('existing-rx-text');
+    if (!selectEl.value || !opt) {
+      if (rxContainer) rxContainer.style.display = 'none';
+      return;
+    }
+    var isRx = opt.getAttribute('data-rx') === '1';
+    if (rxContainer && rxText) {
+      rxContainer.style.display = 'block';
+      if (isRx) {
+        rxText.innerText = "Prescription required";
+        rxText.style.background = "#fef3c7";
+        rxText.style.color = "#92400e";
+        rxText.style.border = "1px solid #fde68a";
+      } else {
+        rxText.innerText = "No prescription needed";
+        rxText.style.background = "#f1f5f9";
+        rxText.style.color = "#475569";
+        rxText.style.border = "1px solid #cbd5e1";
+      }
+    }
+  }
+
+  // 500ms debounced auto-save for inventory row edits
+  var inventorySaveTimers = {};
+
+  function onInventoryFieldChange(itemId) {
+    clearTimeout(inventorySaveTimers[itemId]);
+    var statusEl = document.getElementById('inv-status-' + itemId);
+    if (statusEl) {
+      statusEl.innerHTML = '<span style="color: var(--text-muted); font-size: 0.8rem;">Saving...</span>';
+    }
+
+    inventorySaveTimers[itemId] = setTimeout(function() {
+      saveInventoryRow(itemId);
+    }, 500);
+  }
+
+  function saveInventoryRow(itemId) {
+    var qtyInput = document.getElementById('inv-qty-' + itemId);
+    var priceInput = document.getElementById('inv-price-' + itemId);
+    var expInput = document.getElementById('inv-exp-' + itemId);
+    var statusEl = document.getElementById('inv-status-' + itemId);
+
+    if (!qtyInput || !priceInput || !expInput) return;
+
+    var qty = qtyInput.value;
+    var price = priceInput.value;
+    var exp = expInput.value;
+
+    fetch('/pharmacy/inventory/update/' + itemId, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-Token': '{{ csrf_token }}'
+      },
+      body: JSON.stringify({
+        quantity: qty,
+        price: price,
+        expiry_date: exp
+      })
+    })
+    .then(function(res) {
+      return res.json().then(function(data) {
+        return { ok: res.ok, data: data };
+      });
+    })
+    .then(function(result) {
+      if (result.ok && result.data.success) {
+        if (statusEl) {
+          statusEl.innerHTML = '<span style="color: #16a34a; font-weight: 700; font-size: 0.82rem;">Saved &#10003;</span>';
+          setTimeout(function() {
+            if (statusEl && statusEl.innerHTML.indexOf('Saved') !== -1) {
+              statusEl.innerHTML = '';
+            }
+          }, 3000);
+        }
+      } else {
+        var errMsg = (result.data && result.data.error) ? result.data.error : 'Save failed';
+        if (statusEl) {
+          statusEl.innerHTML = '<span style="color: #dc2626; font-size: 0.8rem;">' + errMsg + '</span>';
+        }
+      }
+    })
+    .catch(function(err) {
+      if (statusEl) {
+        statusEl.innerHTML = '<span style="color: #dc2626; font-size: 0.8rem;">Network error</span>';
+      }
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Application Status - MediFind{% endblock %}
+
+{% block content %}
+<div style="max-width: 850px; margin: 30px auto;">
+  <!-- Application Status Overview Card -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <h2 class="card-title">{{ pharmacy.name }}</h2>
+        <p class="card-subtitle">Pharmacy Partner Application Review</p>
+      </div>
+      <div>
+        {% if pharmacy.status == 'Pending' %}
+          <span class="badge badge-pending" style="font-size: 0.95rem; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+            {{ icon('clock', 14) }} Application Pending Review
+          </span>
+        {% elif pharmacy.status == 'Rejected' %}
+          <span class="badge badge-rejected" style="font-size: 0.95rem; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+            {{ icon('x', 14) }} Application Rejected
+          </span>
+        {% else %}
+          <span class="badge badge-approved" style="font-size: 0.95rem; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+            {{ icon('check', 14) }} Approved
+          </span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if pharmacy.status == 'Pending' %}
+      <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-sm); padding: 16px; margin-bottom: 20px;">
+        <h4 style="color: #92400e; margin-bottom: 6px;">Your application is currently under admin review</h4>
+        <p style="color: #78350f; font-size: 0.9rem; margin: 0;">
+          Our administration team is verifying your drug license certificate and store details. Once verified, you will receive full access to manage inventory and receive orders. If you need assistance or have updates, submit a ticket below.
+        </p>
+      </div>
+    {% elif pharmacy.status == 'Rejected' %}
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: var(--radius-sm); padding: 16px; margin-bottom: 20px;">
+        <h4 style="color: #991b1b; margin-bottom: 6px;">Application Not Approved</h4>
+        <p style="color: #7f1d1d; font-size: 0.92rem; margin: 0;">
+          <strong>Reason specified by Admin:</strong> {{ pharmacy.reject_reason or "Document verification failed. Please check your submitted license certificate." }}
+        </p>
+        <p style="color: #7f1d1d; font-size: 0.88rem; margin-top: 8px;">
+          You may use the Contact Support section below to ask questions or submit clarification.
+        </p>
+      </div>
+    {% endif %}
+
+    <!-- Submitted Application Details -->
+    <h3 style="font-size: 1.05rem; margin-bottom: 12px; color: var(--text-dark);">Submitted Store Information</h3>
+    <div class="grid-2" style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px; margin-bottom: 20px;">
+      <div>
+        <p style="font-size: 0.88rem; margin-bottom: 8px;"><strong>Owner Name:</strong> {{ pharmacy.owner_name }}</p>
+        <p style="font-size: 0.88rem; margin-bottom: 8px;"><strong>Email:</strong> {{ pharmacy.email }}</p>
+        <p style="font-size: 0.88rem; margin-bottom: 8px;"><strong>Phone:</strong> {{ pharmacy.phone }}</p>
+      </div>
+      <div>
+        <p style="font-size: 0.88rem; margin-bottom: 8px;"><strong>Drug License No:</strong> {{ pharmacy.license_no }}</p>
+        <p style="font-size: 0.88rem; margin-bottom: 8px;"><strong>GST Number:</strong> {{ pharmacy.gst_no or "N/A" }}</p>
+        <p style="font-size: 0.88rem; margin-bottom: 8px;"><strong>Store Address:</strong> {{ pharmacy.address }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contact Support Section -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+      <h3 class="card-title">Contact Support</h3>
+      <p class="card-subtitle">Have questions about your application? Message our administrative review team.</p>
+    </div>
+
+    <form action="{{ url_for('pharmacy_submit_support') }}" method="POST">
+      {{ csrf_field() }}
+      <div class="form-group">
+        <label for="subject" class="form-label">Subject</label>
+        <input type="text" id="subject" name="subject" class="form-control" placeholder="e.g. Question regarding drug license verification" required>
+      </div>
+
+      <div class="form-group">
+        <label for="message" class="form-label">Message</label>
+        <textarea id="message" name="message" rows="4" class="form-control" placeholder="Describe your inquiry or provide additional details about your pharmacy application..." required></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Submit Support Ticket</button>
+    </form>
+  </div>
+
+  <!-- Previous Support Tickets -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Previous Support Tickets</h3>
+      <p class="card-subtitle">Track tickets and admin responses for your store application.</p>
+    </div>
+
+    {% if tickets %}
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        {% for ticket in tickets %}
+          <div style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px; background: #ffffff;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+              <h4 style="margin: 0; font-size: 1rem; color: var(--text-dark);">
+                #{{ ticket.id }}: {{ ticket.subject }}
+              </h4>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 0.8rem; color: var(--text-muted);">{{ ticket.created_at }}</span>
+                {% if ticket.status == 'Open' %}
+                  <span class="badge badge-warning">Open</span>
+                {% else %}
+                  <span class="badge badge-success">Resolved</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; white-space: pre-wrap;">{{ ticket.message }}</p>
+
+            {% if ticket.admin_reply %}
+              <div style="background: #ecfdf5; border-left: 4px solid var(--primary); padding: 12px 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
+                <p style="font-size: 0.82rem; font-weight: 700; color: #065f46; margin-bottom: 4px; text-transform: uppercase;">Admin Response</p>
+                <p style="font-size: 0.9rem; color: #047857; margin: 0; white-space: pre-wrap;">{{ ticket.admin_reply }}</p>
+              </div>
+            {% else %}
+              <div style="background: #f8fafc; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+                {{ icon('clock', 13) }} Awaiting admin response.
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 30px; color: var(--text-muted);">
+        <p style="margin: 0;">No support tickets submitted yet. Use the form above to reach our team.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

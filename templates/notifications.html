@@ -1,0 +1,496 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Notifications - MediFind{% endblock %}
+
+{% block content %}
+<style>
+  .notif-header-bar {
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .notif-counts-text {
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .notif-counts-text strong {
+    color: var(--text-dark);
+  }
+  .notif-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Filter Tabs */
+  .notif-tabs-bar {
+    display: flex;
+    gap: 8px;
+    border-bottom: 2px solid #e2e8f0;
+    margin-bottom: 18px;
+  }
+  .notif-tab-link {
+    padding: 8px 16px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    transition: all 0.2s ease;
+  }
+  .notif-tab-link:hover {
+    color: var(--primary);
+  }
+  .notif-tab-link.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+  }
+
+  /* Date Grouping */
+  .notif-group-section {
+    margin-bottom: 18px;
+  }
+  .notif-group-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    padding: 8px 16px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  /* Notification Row: Flex row with left content and fixed-width right area */
+  .notif-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-color);
+    background: #ffffff;
+    transition: background-color 0.15s ease;
+    gap: 14px;
+  }
+  .notif-row:hover {
+    background: #fbfcfe;
+  }
+  .notif-row.unread {
+    background: #f0fdf4;
+  }
+  .notif-row.unread:hover {
+    background: #e6f9ed;
+  }
+
+  .notif-left-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0; /* Prevents overflow pushing buttons */
+  }
+
+  .notif-type-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+    background: #f1f5f9;
+  }
+  .notif-type-icon.type-order { background: #e0f2fe; color: #0284c7; }
+  .notif-type-icon.type-payment { background: #dcfce7; color: #16a34a; }
+  .notif-type-icon.type-prescription { background: #fef3c7; color: #d97706; }
+  .notif-type-icon.type-support { background: #ede9fe; color: #7c3aed; }
+  .notif-type-icon.type-stock { background: #fee2e2; color: #dc2626; }
+
+  .notif-text-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .notif-msg-link {
+    display: block;
+    font-size: 0.92rem;
+    color: var(--text-dark);
+    text-decoration: none;
+    line-height: 1.4;
+    word-break: break-word;
+    overflow-wrap: break-word;
+  }
+  .notif-msg-link:hover {
+    color: var(--primary);
+  }
+  .notif-time-str {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Fixed width right area: Buttons aligned identically on every row */
+  .notif-right-actions {
+    width: 110px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .btn-notif-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    padding: 0;
+  }
+  .btn-notif-tick {
+    border-color: #86efac;
+    color: #16a34a;
+    background: #f0fdf4;
+  }
+  .btn-notif-tick:hover {
+    background: #16a34a;
+    color: #ffffff;
+  }
+  .btn-notif-trash {
+    border-color: #fca5a5;
+    color: #dc2626;
+    background: #fef2f2;
+  }
+  .btn-notif-trash:hover {
+    background: #dc2626;
+    color: #ffffff;
+  }
+</style>
+
+<div class="notif-header-bar">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark); margin: 0;">Notifications</h1>
+    <div class="notif-counts-text">
+      <span id="notif-summary-counts">
+        <strong id="unread-count-val">{{ unread_count }}</strong> unread - <strong id="total-count-val">{{ total_count }}</strong> total
+      </span>
+    </div>
+  </div>
+
+  <div class="notif-top-actions">
+    {% if unread_count > 0 %}
+      <form action="{{ url_for('mark_all_notifications_read') }}" method="POST" style="margin: 0;">
+        {{ csrf_field() }}
+        <button type="submit" class="btn btn-secondary btn-sm">Mark all as read</button>
+      </form>
+    {% endif %}
+
+    <form action="{{ url_for('clear_read_notifications') }}" method="POST" onsubmit="return confirm('Delete all read notifications?');" style="margin: 0;">
+      {{ csrf_field() }}
+      <button type="submit" class="btn btn-outline btn-sm" style="color: #dc2626; border-color: #fca5a5;">Clear all read</button>
+    </form>
+  </div>
+</div>
+
+<!-- All and Unread Tabs -->
+<div class="notif-tabs-bar">
+  <a href="{{ url_for('notifications', filter='all') }}" class="notif-tab-link {% if current_filter == 'all' %}active{% endif %}">
+    All (<span id="tab-total-count">{{ total_count }}</span>)
+  </a>
+  <a href="{{ url_for('notifications', filter='unread') }}" class="notif-tab-link {% if current_filter == 'unread' %}active{% endif %}">
+    Unread (<span id="tab-unread-count">{{ unread_count }}</span>)
+  </a>
+</div>
+
+{% if notifications %}
+  <div class="card" style="padding: 0; overflow: hidden; border-radius: 10px;" id="notif-container-card">
+    <div id="notifications-grouped-container">
+      {% set groups = ['Today', 'Yesterday', 'Earlier'] %}
+      {% for grp in groups %}
+        {% set grp_items = [] %}
+        {% for n in notifications %}
+          {% if n.created_at|notif_group == grp %}
+            {% set _ = grp_items.append(n) %}
+          {% endif %}
+        {% endfor %}
+
+        <div id="group-section-{{ grp }}" class="notif-group-section" style="{% if not grp_items %}display: none;{% endif %} margin-bottom: 0;">
+          <div class="notif-group-title">{{ grp }}</div>
+          <div class="group-rows-list" id="group-list-{{ grp }}">
+            {% for n in grp_items %}
+              {% set n_type = n.message|notif_type(n.link) %}
+              <div id="notif-row-{{ n.id }}" class="notif-row {% if n.is_read == 0 %}unread{% else %}read{% endif %}" data-notif-id="{{ n.id }}" data-is-read="{{ n.is_read }}">
+                <!-- Left: Icon, Message, Time -->
+                <div class="notif-left-content">
+                  <div class="notif-type-icon type-{{ n_type }}" title="{{ n_type|capitalize }}" style="display: flex; align-items: center; justify-content: center;">
+                    {% if n_type == 'order' %}{{ icon('truck', 16) }}
+                    {% elif n_type == 'payment' %}{{ icon('rupee', 16) }}
+                    {% elif n_type == 'prescription' %}{{ icon('document', 16) }}
+                    {% elif n_type == 'support' %}{{ icon('user', 16) }}
+                    {% elif n_type == 'stock' %}{{ icon('alert', 16) }}
+                    {% else %}{{ icon('bell', 16) }}{% endif %}
+                  </div>
+                  <div class="notif-text-wrap">
+                    <a href="{{ url_for('read_notification', notification_id=n.id) }}" class="notif-msg-link">
+                      {{ n.message }}
+                    </a>
+                    <span class="notif-time-str">{{ n.created_at|time_ago }}</span>
+                  </div>
+                </div>
+
+                <!-- Right fixed-width area (110px) -->
+                <div class="notif-right-actions">
+                  <span class="badge badge-primary notif-new-badge" id="badge-new-{{ n.id }}" style="font-size: 0.7rem; padding: 2px 7px; {% if n.is_read == 1 %}display: none;{% endif %}">New</span>
+
+                  <!-- Tick button to mark read -->
+                  <button type="button" class="btn-notif-action btn-notif-tick" id="tick-btn-{{ n.id }}" title="Mark as read" style="{% if n.is_read == 1 %}display: none;{% endif %}" onclick="markNotificationReadRow(event, {{ n.id }}, 'notif-row-{{ n.id }}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </button>
+
+                  <!-- Trash button to delete notification -->
+                  <button type="button" class="btn-notif-action btn-notif-trash" title="Delete notification" onclick="deleteNotificationRow(event, {{ n.id }}, 'notif-row-{{ n.id }}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Load More Button -->
+    <div id="load-more-container" style="{% if not has_more %}display: none;{% endif %} text-align: center; padding: 16px; border-top: 1px solid var(--border-color); background: #fbfcfe;">
+      <button type="button" id="btn-load-more" class="btn btn-outline btn-sm" onclick="loadMoreNotifications()">
+        Load more
+      </button>
+    </div>
+  </div>
+{% else %}
+  <div class="card" style="text-align: center; padding: 48px; border-radius: 10px;" id="notif-empty-state">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Notifications</h3>
+    <p style="color: var(--text-muted); margin: 0;">
+      {% if current_filter == 'unread' %}
+        You have no unread notifications!
+      {% else %}
+        You're all caught up! There are no notifications to display right now.
+      {% endif %}
+    </p>
+  </div>
+{% endif %}
+
+<script>
+  let currentOffset = 20;
+  const currentFilter = "{{ current_filter }}";
+
+  function getTypeEmoji(type) {
+    if (type === 'order') return '<svg class="mf-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"></path><path d="M16 8h4l3 3v5h-7V8z"></path><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>';
+    if (type === 'payment') return '<svg class="mf-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 8h12M6 13l7.5 8M6 13h3a4.5 4.5 0 0 0 0-9H6"></path></svg>';
+    if (type === 'prescription') return '<svg class="mf-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+    if (type === 'support') return '<svg class="mf-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+    if (type === 'stock') return '<svg class="mf-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+    return '<svg class="mf-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>';
+  }
+
+  // Update counts display across badge, header, and tabs
+  function applyCountUpdates(unreadCount, totalCount) {
+    const unreadEl = document.getElementById("unread-count-val");
+    if (unreadEl) unreadEl.innerText = unreadCount;
+    const tabUnreadEl = document.getElementById("tab-unread-count");
+    if (tabUnreadEl) tabUnreadEl.innerText = unreadCount;
+
+    const totalEl = document.getElementById("total-count-val");
+    if (totalEl) totalEl.innerText = totalCount;
+    const tabTotalEl = document.getElementById("tab-total-count");
+    if (tabTotalEl) tabTotalEl.innerText = totalCount;
+
+    // Update navbar bell badge
+    const badge = document.getElementById("nav-bell-badge");
+    if (badge) {
+      if (unreadCount > 0) {
+        badge.innerText = unreadCount > 99 ? "99+" : unreadCount;
+        badge.style.display = "flex";
+      } else {
+        badge.innerText = "0";
+        badge.style.display = "none";
+      }
+    }
+  }
+
+  // Mark single notification read via fetch POST
+  window.markNotificationReadRow = function(e, notifId, rowId) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    fetch("/api/notifications/" + notifId + "/read", { method: "POST" })
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.success) {
+          applyCountUpdates(data.unread_count, data.total_count);
+          const row = document.getElementById(rowId);
+          if (row) {
+            row.classList.remove("unread");
+            row.classList.add("read");
+            row.setAttribute("data-is-read", "1");
+            const newBadge = document.getElementById("badge-new-" + notifId);
+            if (newBadge) newBadge.style.display = "none";
+            const tickBtn = document.getElementById("tick-btn-" + notifId);
+            if (tickBtn) tickBtn.style.display = "none";
+
+            // If in 'unread' tab, remove the row smoothly
+            if (currentFilter === "unread") {
+              row.style.opacity = "0";
+              setTimeout(() => {
+                row.remove();
+                checkGroupEmptyStates();
+              }, 200);
+            }
+          }
+        }
+      })
+      .catch(err => console.error("Error marking read:", err));
+  };
+
+  // Delete notification via fetch POST (no page reload)
+  window.deleteNotificationRow = function(e, notifId, rowId) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    fetch("/api/notifications/" + notifId + "/delete", { method: "POST" })
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.success) {
+          applyCountUpdates(data.unread_count, data.total_count);
+          const row = document.getElementById(rowId);
+          if (row) {
+            row.style.opacity = "0";
+            setTimeout(() => {
+              row.remove();
+              checkGroupEmptyStates();
+              if (data.total_count === 0 || (currentFilter === "unread" && data.unread_count === 0)) {
+                const card = document.getElementById("notif-container-card");
+                if (card) {
+                  card.innerHTML = '<div style="text-align: center; padding: 48px;"><h3 style="color: var(--text-dark); margin-bottom: 6px;">No Notifications</h3><p style="color: var(--text-muted); margin: 0;">You have no notifications to display.</p></div>';
+                }
+              }
+            }, 200);
+          }
+        }
+      })
+      .catch(err => console.error("Error deleting notification:", err));
+  };
+
+  function checkGroupEmptyStates() {
+    ['Today', 'Yesterday', 'Earlier'].forEach(grp => {
+      const list = document.getElementById("group-list-" + grp);
+      const section = document.getElementById("group-section-" + grp);
+      if (list && section) {
+        if (list.children.length === 0) {
+          section.style.display = "none";
+        }
+      }
+    });
+  }
+
+  // Load more notifications (20 at a time)
+  window.loadMoreNotifications = function() {
+    const btn = document.getElementById("btn-load-more");
+    if (btn) btn.innerText = "Loading...";
+
+    fetch("/api/notifications/list?filter=" + encodeURIComponent(currentFilter) + "&offset=" + currentOffset)
+      .then(res => res.json())
+      .then(data => {
+        if (!data || !data.notifications || data.notifications.length === 0) {
+          const loadCont = document.getElementById("load-more-container");
+          if (loadCont) loadCont.style.display = "none";
+          return;
+        }
+
+        data.notifications.forEach(n => {
+          const grp = n.group || "Earlier";
+          let sec = document.getElementById("group-section-" + grp);
+          let list = document.getElementById("group-list-" + grp);
+
+          if (sec && list) {
+            sec.style.display = "block";
+            const row = document.createElement("div");
+            row.id = "notif-row-" + n.id;
+            row.className = "notif-row " + (n.is_read === 0 ? "unread" : "read");
+            row.setAttribute("data-notif-id", n.id);
+            row.setAttribute("data-is-read", n.is_read);
+
+            row.innerHTML = `
+              <div class="notif-left-content">
+                <div class="notif-type-icon type-${n.type}">
+                  ${getTypeEmoji(n.type)}
+                </div>
+                <div class="notif-text-wrap">
+                  <a href="/notifications/read/${n.id}" class="notif-msg-link">
+                    ${escapeHtml(n.message)}
+                  </a>
+                  <span class="notif-time-str">${n.time_ago}</span>
+                </div>
+              </div>
+              <div class="notif-right-actions">
+                <span class="badge badge-primary notif-new-badge" id="badge-new-${n.id}" style="font-size: 0.7rem; padding: 2px 7px; ${n.is_read === 1 ? 'display: none;' : ''}">New</span>
+                <button type="button" class="btn-notif-action btn-notif-tick" id="tick-btn-${n.id}" title="Mark as read" style="${n.is_read === 1 ? 'display: none;' : ''}" onclick="markNotificationReadRow(event, ${n.id}, 'notif-row-${n.id}')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </button>
+                <button type="button" class="btn-notif-action btn-notif-trash" title="Delete notification" onclick="deleteNotificationRow(event, ${n.id}, 'notif-row-${n.id}')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+            `;
+            list.appendChild(row);
+          }
+        });
+
+        currentOffset += data.notifications.length;
+
+        const loadCont = document.getElementById("load-more-container");
+        if (loadCont) {
+          if (!data.has_more) {
+            loadCont.style.display = "none";
+          } else {
+            btn.innerText = "Load more";
+          }
+        }
+      })
+      .catch(err => {
+        console.error("Error loading more:", err);
+        if (btn) btn.innerText = "Load more";
+      });
+  };
+
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.innerText = text || "";
+    return div.innerHTML;
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Blocked Uploads - Admin Control Panel{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Blocked Uploads Log</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Records of non-medical file upload attempts filtered out automatically by document check.</p>
+  </div>
+  <div>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm">&larr; Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="card">
+  {% if blocked_list %}
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Patient Name</th>
+            <th>Time</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in blocked_list %}
+            <tr>
+              <td>#{{ item.id }}</td>
+              <td><strong>{{ item.patient_name or 'Guest / Unauthenticated' }}</strong></td>
+              <td><span style="font-size: 0.88rem; color: var(--text-muted);">{{ item.created_at }}</span></td>
+              <td><span class="badge badge-danger" style="font-size: 0.82rem;">{{ item.reason }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div style="text-align: center; padding: 48px; color: var(--text-muted);">
+      <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Blocked Uploads</h3>
+      <p>No non-medical file uploads have been blocked yet.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

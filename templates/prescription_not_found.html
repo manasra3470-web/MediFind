@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Prescription File Not Found - MediFind{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 540px; margin: 40px auto; text-align: center; padding: 36px 24px;">
+  <div style="margin-bottom: 16px; color: var(--primary);">{{ icon('document', 48) }}</div>
+  <h1 style="font-size: 1.5rem; font-weight: 700; color: var(--text-dark); margin-bottom: 10px;">Prescription file not found</h1>
+  <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 24px; line-height: 1.6;">
+    The requested prescription document could not be located in storage. It may have been removed or moved.
+  </p>
+  <div>
+    <button type="button" class="btn btn-primary" onclick="window.history.back()">
+      &larr; Back
+    </button>
+  </div>
+</div>
+{% endblock %}

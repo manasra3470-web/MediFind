@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}All Reservations - Admin MediFind{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">System Medicine Reservations</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Audit log of all medicine reservations, pickup/delivery requests, and statuses.</p>
+  </div>
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">&larr; Back to Dashboard</a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Patient</th>
+          <th>Pharmacy</th>
+          <th>Medicine & Qty</th>
+          <th>Type</th>
+          <th>Status</th>
+          <th>Payment</th>
+          <th>Rx Verification</th>
+          <th>Date & Time</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reservations %}
+          <tr>
+            <td><strong>#{{ r.id }}</strong></td>
+            <td>
+              {{ r.patient_name }}<br>
+              <small style="color: var(--text-muted);">{{ r.patient_phone }}</small>
+            </td>
+            <td>
+              <strong>{{ r.pharmacy_name }}</strong>
+            </td>
+            <td>
+              {{ r.medicine_name }}<br>
+              <small style="color: var(--text-muted);">Qty: <strong>{{ r.quantity }}</strong></small>
+            </td>
+            <td>
+              <span style="text-transform: capitalize;">{{ r.delivery_type }}</span>
+            </td>
+            <td>
+              {% if r.status == 'Pending' %}
+                <span class="badge badge-pending">Pending</span>
+              {% elif r.status == 'Accepted' %}
+                <span class="badge badge-accepted">Accepted</span>
+              {% elif r.status == 'Ready' %}
+                <span class="badge badge-ready">Ready</span>
+              {% elif r.status == 'Completed' or r.status == 'Delivered' %}
+                <span class="badge badge-completed">{{ r.status }}</span>
+              {% elif r.status == 'Out for delivery' %}
+                <span class="badge badge-delivery">Out for Delivery</span>
+              {% elif r.status == 'Rejected' %}
+                <span class="badge badge-rejected">Rejected</span>
+              {% elif r.status == 'Expired' %}
+                <span class="badge badge-expired">Expired</span>
+              {% elif r.status == 'Cancelled' %}
+                <span class="badge badge-expired">Cancelled</span>
+              {% endif %}
+            </td>
+            <td>
+              {% set p_status = r.payment_status or 'Unpaid' %}
+              {% if p_status == 'Paid' %}
+                <span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-weight: 700; font-size: 0.78rem; padding: 2px 7px;">Paid</span>
+              {% elif p_status == 'Refunded (demo)' %}
+                <span class="badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; font-size: 0.78rem; padding: 2px 7px;">Refunded</span>
+              {% else %}
+                <span class="badge" style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-weight: 700; font-size: 0.78rem; padding: 2px 7px;">Unpaid</span>
+              {% endif %}
+              <br><small style="color: var(--text-muted);">{{ r.payment_method or 'Pay online (demo)' }}</small>
+            </td>
+            <td>
+              {% if r.prescription_status == 'Prescription valid' %}
+                <span class="badge badge-success">Valid</span>
+              {% elif r.prescription_status == 'Pending verification' %}
+                <span class="badge badge-warning">Needs Verification</span>
+              {% elif r.prescription_status == 'Not valid' %}
+                <span class="badge badge-danger">Invalid</span>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.8rem;">Not Required</span>
+              {% endif %}
+              {% if r.prescription_path %}
+                <br>
+                <a href="{{ url_for('prescription_file', reservation_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="font-size: 0.72rem; padding: 1px 6px; margin-top: 4px; display: inline-flex; align-items: center; gap: 3px;">
+                  {{ icon('document', 12) }} View Rx
+                </a>
+              {% endif %}
+            </td>
+            <td><small>{{ r.created_at }}</small></td>
+            <td>
+              <a href="{{ url_for('receipt', reservation_id=r.id) }}" class="btn btn-outline btn-sm" style="font-size: 0.75rem; padding: 2px 8px;">
+                Receipt
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

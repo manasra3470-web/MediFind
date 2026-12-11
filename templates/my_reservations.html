@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}My Reservations - MediFind{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">My Medicine Reservations</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Track your counter pickup and delivery orders across partner pharmacies.</p>
+  </div>
+  <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm">+ Search More Medicines</a>
+</div>
+
+<!-- 2-Hour Auto-hold Notice Banner -->
+<div style="background-color: #f0fdfa; border: 1px solid #99f6e4; border-radius: var(--radius-sm); padding: 12px 16px; margin-bottom: 20px; font-size: 0.88rem; color: #0f766e; display: flex; align-items: center; gap: 8px;">
+  {{ icon('alert', 16) }}
+  <div>
+    <strong>Reservation Policy:</strong> Every reservation is held at the pharmacy for <strong>2 hours</strong>. If not picked up or confirmed in 2 hours, the reservation expires automatically so stock becomes available to other patients.
+  </div>
+</div>
+
+<!-- Unavailable Medicines from Prescription Reservation -->
+{% if unavailable_medicines %}
+  <div style="background-color: #fff7ed; border: 1px solid #fed7aa; border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 20px;">
+    <h3 style="font-size: 0.98rem; font-weight: 700; color: #c2410c; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+      {{ icon('alert', 16) }} Not available at this pharmacy
+    </h3>
+    <p style="font-size: 0.88rem; color: #9a3412; margin-bottom: 10px;">
+      The following items were not in stock at your selected pharmacy and could not be reserved:
+    </p>
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      {% for u_med in unavailable_medicines %}
+        <div style="display: flex; justify-content: space-between; align-items: center; background: white; border: 1px solid #fed7aa; border-radius: 4px; padding: 8px 12px;">
+          <div>
+            <strong style="color: var(--text-dark); font-size: 0.9rem;">{{ u_med.name }}</strong>
+            <span style="color: var(--text-muted); font-size: 0.82rem; margin-left: 6px;">(Salt: {{ u_med.salt }})</span>
+          </div>
+          <a href="{{ url_for('search', q=u_med.name) }}" class="btn btn-outline btn-sm" style="padding: 2px 8px; font-size: 0.78rem;">
+            Find alternatives &rarr;
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<!-- Tabs: Active and Past orders -->
+<div class="tabs-group" style="display: flex; gap: 8px; margin-bottom: 20px;">
+  <button type="button" id="tab-patient-active-btn" class="btn btn-primary btn-sm" onclick="switchPatientTab('active')">
+    Active ({{ active_count }})
+  </button>
+  <button type="button" id="tab-patient-history-btn" class="btn btn-outline btn-sm" onclick="switchPatientTab('history')">
+    Past orders ({{ history_count }})
+  </button>
+</div>
+
+{% if reservations %}
+  <div style="display: flex; flex-direction: column; gap: 16px;">
+    {% for r in reservations %}
+      <div class="card patient-order-card" data-order-type="{% if r.status in ['Pending', 'Accepted', 'Ready', 'Out for delivery'] %}active{% elif r.status == 'Delivered' %}active history{% else %}history{% endif %}" style="margin-bottom: 0;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">
+              Order #{{ r.id }} &bull; {{ r.medicine_name }} (Qty: {{ r.quantity }})
+              {% if r.needs_prescription %}
+                <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; margin-left: 6px;">
+                  {{ icon('document', 13) }} Prescription required
+                </span>
+              {% else %}
+                <span class="badge" style="background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; margin-left: 6px;">
+                  {{ icon('check', 13) }} No prescription needed
+                </span>
+              {% endif %}
+            </h2>
+            <span class="card-subtitle">Placed on: {{ r.created_at }}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
+              {% if r.status == 'Pending' %}
+                <span class="badge badge-pending">Pending Pharmacy Confirmation</span>
+              {% elif r.status == 'Accepted' %}
+                <span class="badge badge-accepted">Accepted by Pharmacy</span>
+              {% elif r.status == 'Ready' %}
+                <span class="badge badge-ready">Ready for Counter Pickup</span>
+              {% elif r.status == 'Out for delivery' %}
+                <span class="badge badge-delivery">Out for Delivery</span>
+              {% elif r.status == 'Completed' or r.status == 'Delivered' %}
+                <span class="badge badge-completed">{{ r.status }}</span>
+              {% elif r.status == 'Expired' %}
+                <span class="badge badge-expired">Expired (Hold Time Over)</span>
+              {% elif r.status == 'Rejected' %}
+                <span class="badge badge-rejected">Rejected</span>
+              {% elif r.status == 'Cancelled' %}
+                <span class="badge badge-expired">Cancelled</span>
+              {% endif %}
+
+              <!-- Payment Badge (Unpaid in orange, Paid in green, Refunded in grey) -->
+              {% set p_status = r.payment_status or 'Unpaid' %}
+              {% if p_status == 'Paid' %}
+                <span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('check', 13) }} Paid
+                </span>
+              {% elif p_status == 'Refunded (demo)' %}
+                <span class="badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600;">
+                  Refunded (demo)
+                </span>
+              {% else %}
+                <span class="badge" style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-weight: 700;">
+                  Unpaid
+                </span>
+              {% endif %}
+            </div>
+
+            <div style="font-size: 0.82rem; color: var(--text-muted);">
+              Payment: <strong>{{ r.payment_method or 'Pay online (demo)' }}</strong>
+            </div>
+
+            {% if r.status == 'Rejected' and r.reject_reason %}
+              <div style="font-size: 0.82rem; color: #b91c1c; font-weight: 500;">
+                Reason: {{ r.reject_reason }}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Reservation Status Timeline -->
+        {% include "reservation_timeline.html" %}
+
+        <div class="grid-3" style="margin-bottom: 14px;">
+          <div>
+            <strong style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase;">Pharmacy Details</strong>
+            <p style="margin-top: 4px;"><strong>{{ r.pharmacy_name }}</strong></p>
+            <p style="font-size: 0.88rem; color: var(--text-muted); display: flex; align-items: center; gap: 4px;">
+              {{ icon('pin', 13) }} {{ r.pharmacy_address }}
+            </p>
+            {% set ph_clean = r.pharmacy_phone | clean_phone %}
+            <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px;">
+              Phone: {% if ph_clean %}{{ ph_clean }}{% else %}Not available{% endif %}
+              {% if ph_clean %}
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyPhoneNumber(this, '{{ ph_clean }}')" style="padding: 1px 6px; font-size: 0.72rem; margin-left: 4px;">
+                  Copy
+                </button>
+              {% endif %}
+            </p>
+            {% if r.status in ['Accepted', 'Ready', 'Out for delivery'] and ph_clean %}
+              <div style="margin-top: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                <a href="tel:{{ ph_clean }}" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px; color: #0f766e; border-color: #99f6e4; background-color: #f0fdfa; font-weight: 600; text-decoration: none;">
+                  {{ icon('phone', 14) }}
+                  Call pharmacy
+                </a>
+                <a href="https://wa.me/{{ ph_clean.replace('+', '') }}?text={{ ('Hello, I have reserved ' ~ r.quantity ~ ' x ' ~ r.medicine_name ~ ' on MediFind. Reservation ID: ' ~ r.id ~ '.') | urlencode }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px; color: #15803d; border-color: #86efac; background-color: #f0fdf4; font-weight: 600; text-decoration: none;">
+                  {{ icon('whatsapp', 14) }}
+                  Chat on WhatsApp
+                </a>
+              </div>
+            {% endif %}
+          </div>
+
+          <div>
+            <strong style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase;">Delivery / Pickup</strong>
+            <p style="margin-top: 4px; font-weight: 600; text-transform: capitalize;">{{ r.delivery_type }}</p>
+            {% if r.delivery_type == 'delivery' %}
+              <p style="font-size: 0.85rem; color: var(--text-muted);">Destination: {{ r.address }}</p>
+            {% else %}
+              <p style="font-size: 0.85rem; color: var(--text-muted);">Please show this Order #{{ r.id }} at the pharmacy counter.</p>
+            {% endif %}
+          </div>
+
+          <div>
+            <strong style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase;">Prescription & Notes</strong>
+            <div style="margin-top: 4px;">
+              {% if r.prescription_path %}
+                <a href="{{ url_for('prescription_file', reservation_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="margin-bottom: 4px; display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('document', 14) }} View Attached Prescription
+                </a><br>
+                <small style="color: var(--text-muted);">Status: <strong>{{ r.prescription_status }}</strong></small>
+              {% else %}
+                <small style="color: var(--text-muted);">No prescription attached.</small>
+              {% endif %}
+
+              {% if r.reject_reason %}
+                <div style="margin-top: 6px; color: #b91c1c; font-size: 0.85rem;">
+                  <strong>Rejection Note:</strong> {{ r.reject_reason }}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Financials & Payment Notice -->
+        {% set ord_total = (r.quantity * (r.unit_price or 0)) %}
+        <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <span style="font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Order Total:</span>
+            <div style="font-size: 1.15rem; font-weight: 800; color: var(--primary);">
+              Rs {{ "%.2f"|format(ord_total) }}
+              <span style="font-size: 0.82rem; font-weight: normal; color: var(--text-muted); margin-left: 6px;">(Rs {{ "%.2f"|format(r.unit_price or 0) }} &times; {{ r.quantity }})</span>
+            </div>
+            <!-- Payment Instructions -->
+            <div style="font-size: 0.85rem; margin-top: 4px; font-weight: 500;">
+              {% if r.payment_method == 'Pay at pharmacy' %}
+                <span style="color: #0369a1; display: inline-flex; align-items: center; gap: 4px;">{{ icon('rupee', 13) }} Pay Rs {{ "%.2f"|format(ord_total) }} at the pharmacy when you collect</span>
+              {% elif r.payment_method == 'Cash on delivery' %}
+                <span style="color: #0369a1; display: inline-flex; align-items: center; gap: 4px;">{{ icon('truck', 13) }} Keep Rs {{ "%.2f"|format(ord_total) }} ready. You pay cash when the medicine arrives.</span>
+              {% elif r.payment_method == 'Pay online (demo)' %}
+                {% if (r.payment_status or 'Unpaid') == 'Paid' %}
+                  <span style="color: #15803d; display: inline-flex; align-items: center; gap: 4px;">{{ icon('check', 13) }} Online payment received (demo). Txn ID: {{ r.transaction_id or 'Completed' }}</span>
+                {% elif r.status in ['Accepted', 'Ready', 'Out for delivery'] %}
+                  <span style="color: #c2410c; display: inline-flex; align-items: center; gap: 4px;">{{ icon('alert', 13) }} Pharmacy accepted order. Please complete online payment.</span>
+                {% else %}
+                  <span style="color: var(--text-muted);">Online demo payment required once accepted by pharmacy.</span>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <!-- Pay now button for online orders after pharmacy accepts -->
+            {% if r.payment_method == 'Pay online (demo)' and (r.payment_status or 'Unpaid') != 'Paid' and r.status in ['Accepted', 'Ready', 'Out for delivery'] %}
+              <a href="{{ url_for('pay', reservation_id=r.id) }}" class="btn btn-primary btn-sm" style="font-weight: 700; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+                {{ icon('rupee', 14) }} Pay now (Rs {{ "%.2f"|format(ord_total) }})
+              </a>
+            {% endif %}
+
+            <!-- View Receipt link -->
+            <a href="{{ url_for('receipt', reservation_id=r.id) }}" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px;">
+              {{ icon('receipt', 14) }} Receipt
+            </a>
+          </div>
+        </div>
+
+        <!-- Rating Section for Completed & Delivered Reservations -->
+        {% if r.status in ['Completed', 'Delivered'] %}
+          <div style="border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 10px;">
+            {% if r.stars %}
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fefce8; border: 1px solid #fef08a; padding: 10px 14px; border-radius: var(--radius-sm);">
+                <span style="font-size: 0.88rem; font-weight: 700; color: #854d0e;">Your review: {{ r.stars }} star{{ 's' if r.stars != 1 else '' }}</span>
+                <span style="color: #f59e0b; display: inline-flex; align-items: center; gap: 2px;">
+                  {% for s in range(r.stars) %}{{ icon('star', 16, filled=True) }}{% endfor %}
+                </span>
+                {% if r.comment %}
+                  <span style="font-size: 0.85rem; color: var(--text-dark); margin-left: 8px; font-style: italic;">
+                    &ldquo;{{ r.comment }}&rdquo;
+                  </span>
+                {% endif %}
+              </div>
+            {% else %}
+              <div>
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleRatingForm('rating-box-{{ r.id }}')" style="display: inline-flex; align-items: center; gap: 6px;">
+                  {{ icon('star', 14, filled=True) }} Rate this pharmacy
+                </button>
+                <div id="rating-box-{{ r.id }}" style="display: none; margin-top: 12px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px; max-width: 480px;">
+                  <form action="{{ url_for('rate_reservation', reservation_id=r.id) }}" method="POST">
+                    {{ csrf_field() }}
+                    <label style="font-size: 0.88rem; font-weight: 600; color: var(--text-dark); display: block; margin-bottom: 6px;">
+                      Rate your experience with {{ r.pharmacy_name }}:
+                    </label>
+                    <div class="star-rating" style="margin-bottom: 12px;">
+                      <input type="radio" id="star-5-{{ r.id }}" name="stars" value="5" required>
+                      <label for="star-5-{{ r.id }}" title="5 stars">&#9733;</label>
+                      <input type="radio" id="star-4-{{ r.id }}" name="stars" value="4">
+                      <label for="star-4-{{ r.id }}" title="4 stars">&#9733;</label>
+                      <input type="radio" id="star-3-{{ r.id }}" name="stars" value="3">
+                      <label for="star-3-{{ r.id }}" title="3 stars">&#9733;</label>
+                      <input type="radio" id="star-2-{{ r.id }}" name="stars" value="2">
+                      <label for="star-2-{{ r.id }}" title="2 stars">&#9733;</label>
+                      <input type="radio" id="star-1-{{ r.id }}" name="stars" value="1">
+                      <label for="star-1-{{ r.id }}" title="1 star">&#9733;</label>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 12px;">
+                      <textarea name="comment" maxlength="200" class="form-control" rows="2" placeholder="Write an optional review (up to 200 characters)..."></textarea>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                      <button type="submit" class="btn btn-primary btn-sm">Submit Rating</button>
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="toggleRatingForm('rating-box-{{ r.id }}')">Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <!-- Cancellation button for patient if still Pending or Accepted -->
+        {% if r.status in ['Pending', 'Accepted'] %}
+          <div style="border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 10px; display: flex; justify-content: flex-end;">
+            <form action="{{ url_for('cancel_reservation', reservation_id=r.id) }}" method="POST">
+              {{ csrf_field() }}
+              <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Cancel this reservation?');">
+                Cancel Reservation
+              </button>
+            </form>
+          </div>
+        {% endif %}
+
+        <!-- Ask why / Raise ticket for Rejected or Expired reservations -->
+        {% if r.status in ['Rejected', 'Expired'] %}
+          <div style="border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 10px; display: flex; justify-content: flex-end;">
+            <a href="{{ url_for('support', reservation_id=r.id, subject='Reservation #' ~ r.id ~ ' rejected') }}" class="btn btn-outline btn-sm">
+              Ask why / Raise ticket
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <div id="patient-active-empty" class="card" style="text-align: center; padding: 48px; display: none;">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Active Reservations</h3>
+    <p style="color: var(--text-muted); margin-bottom: 16px;">You don't have any active medicine orders right now.</p>
+    <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm">Search Medicines</a>
+  </div>
+  <div id="patient-history-empty" class="card" style="text-align: center; padding: 48px; display: none;">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Past Orders</h3>
+    <p style="color: var(--text-muted); margin: 0;">You don't have any completed, cancelled, rejected, or expired orders yet.</p>
+  </div>
+{% else %}
+  <div class="card" style="text-align: center; padding: 48px;">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">No Reservations Yet</h3>
+    <p style="color: var(--text-muted); margin-bottom: 16px;">You haven't reserved any medicines. Search for a medicine and reserve it in advance.</p>
+    <a href="{{ url_for('home') }}" class="btn btn-primary">Search Medicines</a>
+  </div>
+{% endif %}
+
+<script>
+  let currentPatientTab = 'active';
+
+  function switchPatientTab(tab) {
+    currentPatientTab = tab;
+    const actBtn = document.getElementById('tab-patient-active-btn');
+    const histBtn = document.getElementById('tab-patient-history-btn');
+    if (actBtn && histBtn) {
+      if (tab === 'active') {
+        actBtn.className = 'btn btn-primary btn-sm';
+        histBtn.className = 'btn btn-outline btn-sm';
+      } else {
+        actBtn.className = 'btn btn-outline btn-sm';
+        histBtn.className = 'btn btn-primary btn-sm';
+      }
+    }
+
+    const cards = document.querySelectorAll('.patient-order-card');
+    let tabCount = 0;
+    cards.forEach(card => {
+      const type = card.getAttribute('data-order-type') || '';
+      if (type.indexOf(tab) !== -1) {
+        card.style.display = 'block';
+        tabCount++;
+      } else {
+        card.style.display = 'none';
+      }
+    });
+
+    const actEmpty = document.getElementById('patient-active-empty');
+    const histEmpty = document.getElementById('patient-history-empty');
+    if (actEmpty) actEmpty.style.display = (tab === 'active' && tabCount === 0) ? 'block' : 'none';
+    if (histEmpty) histEmpty.style.display = (tab === 'history' && tabCount === 0) ? 'block' : 'none';
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    switchPatientTab('active');
+
+    // Add touch support to all star rating labels
+    var starRatings = document.querySelectorAll('.star-rating');
+    starRatings.forEach(function(rating) {
+      var labels = rating.querySelectorAll('label');
+      labels.forEach(function(lbl) {
+        lbl.addEventListener('touchend', function(e) {
+          e.preventDefault();
+          var targetId = lbl.getAttribute('for');
+          var radio = document.getElementById(targetId);
+          if (radio) {
+            radio.checked = true;
+          }
+        });
+      });
+    });
+  });
+
+  function toggleRatingForm(id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
+    }
+  }
+</script>
+{% endblock %}

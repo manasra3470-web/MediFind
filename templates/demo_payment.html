@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Demo Payment - Order #{{ order.id }} - MediFind{% endblock %}
+
+{% block content %}
+<div style="max-width: 480px; margin: 30px auto;">
+  <div class="card" style="box-shadow: var(--shadow-md); border: 1px solid var(--border-color); border-radius: var(--radius); overflow: hidden;">
+    
+    <!-- Header banner -->
+    <div style="background: linear-gradient(135deg, #0f766e, #115e59); color: white; padding: 22px 24px; text-align: center;">
+      <div style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: rgba(255, 255, 255, 0.2); border-radius: 50%; margin-bottom: 10px;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+          <line x1="1" y1="10" x2="23" y2="10"></line>
+        </svg>
+      </div>
+      <h2 style="font-size: 1.35rem; margin-bottom: 4px; font-weight: 700;">Demo Online Payment</h2>
+      <p style="font-size: 0.85rem; opacity: 0.9; margin: 0;">Order #{{ order.id }} &bull; MediFind Demo Checkout</p>
+    </div>
+
+    <div style="padding: 24px;">
+      <!-- Demo Disclaimer Box -->
+      <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 12px 16px; border-radius: var(--radius-sm); font-size: 0.9rem; margin-bottom: 20px; text-align: center; font-weight: 500;">
+        ℹ️ <strong>Demo payment. No real money is charged.</strong>
+      </div>
+
+      <!-- Order Summary Card -->
+      <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px; margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.92rem;">
+          <span style="color: var(--text-muted);">Medicine:</span>
+          <strong>{{ order.medicine_name }}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.92rem;">
+          <span style="color: var(--text-muted);">Quantity:</span>
+          <strong>{{ order.quantity }} units</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.92rem;">
+          <span style="color: var(--text-muted);">Price per unit:</span>
+          <span>₹{{ "%.2f"|format(order.unit_price or 0) }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.92rem;">
+          <span style="color: var(--text-muted);">Pharmacy:</span>
+          <span>{{ order.pharmacy_name }}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.92rem;">
+          <span style="color: var(--text-muted);">Fulfillment:</span>
+          <span style="text-transform: capitalize;">{{ order.delivery_type }}</span>
+        </div>
+        <hr style="border: none; border-top: 1px dashed var(--border-color); margin: 12px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="font-size: 1.05rem; color: var(--text-dark);">Total Amount Payable:</strong>
+          <strong style="font-size: 1.3rem; color: var(--primary);">₹{{ "%.2f"|format(total_amount) }}</strong>
+        </div>
+      </div>
+
+      <!-- Payment Form (No credentials asked) -->
+      <form action="{{ url_for('pay', reservation_id=order.id) }}" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
+        {{ csrf_field() }}
+        <input type="hidden" name="dummy" value="1">
+        
+        <button type="submit" name="demo_method" value="upi" class="btn btn-primary" style="padding: 12px 18px; font-size: 0.98rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;">
+          {{ icon('phone', 18) }} Pay with UPI (demo)
+        </button>
+
+        <button type="submit" name="demo_method" value="card" class="btn btn-outline" style="padding: 12px 18px; font-size: 0.98rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; border-color: var(--border-color);">
+          {{ icon('rupee', 18) }} Pay with card (demo)
+        </button>
+      </form>
+
+      <div style="margin-top: 20px; text-align: center;">
+        <a href="{{ url_for('my_reservations') }}" style="color: var(--text-muted); font-size: 0.85rem; text-decoration: none;">
+          &larr; Return to My Reservations
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

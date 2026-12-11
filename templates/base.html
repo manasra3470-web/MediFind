@@ -1,0 +1,261 @@
+{% from "icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MediFind - Find & Reserve Medicines Near You{% endblock %}</title>
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-user-role="{{ session.get('role', '') }}">
+
+  <!-- Admin-controlled Top Scrolling Strip (Ticker) -->
+  {% if show_ticker and ticker_messages %}
+  <div class="top-ticker-bar" role="region" aria-label="Platform Announcements">
+    <div class="ticker-track" style="animation-duration: {% if ticker_speed == 'slow' %}60s{% elif ticker_speed == 'fast' %}25s{% else %}40s{% endif %};">
+      <div class="ticker-content">
+        {% for item in ticker_messages %}
+          <span class="ticker-item">{{ item }}</span>
+          <span class="ticker-sep" aria-hidden="true">&#10022;</span>
+        {% endfor %}
+      </div>
+      <!-- Seamless Duplicate for Loop -->
+      <div class="ticker-content" aria-hidden="true">
+        {% for item in ticker_messages %}
+          <span class="ticker-item">{{ item }}</span>
+          <span class="ticker-sep" aria-hidden="true">&#10022;</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Top Sticky Navigation Bar -->
+  <nav class="navbar">
+    <div class="container nav-container">
+      <div class="nav-left">
+        <a href="{{ url_for('home') }}" class="brand-logo" style="text-decoration: none; flex-shrink: 0;">
+          <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="MediFind Logo" style="height: 38px; display: block;">
+        </a>
+
+        <!-- Navbar Search Bar for Patients & Guests -->
+        {% if not session.get('role') or session.get('role') == 'patient' %}
+          <form action="{{ url_for('search') }}" method="GET" class="nav-search-form">
+            <input type="text" name="q" class="nav-search-input" placeholder="Search for medicines, e.g. Dolo 650" required>
+            <button type="submit" class="nav-search-btn" title="Search">
+              {{ icon('search', 16) }}
+            </button>
+          </form>
+        {% elif session.get('role') == 'pharmacy' and session.get('pharmacy_status') not in ['Pending', 'Rejected'] %}
+          <ul class="nav-inline-links">
+            <li><a href="{{ url_for('pharmacy_dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('pharmacy_inventory') }}">Inventory</a></li>
+            <li><a href="{{ url_for('pharmacy_reservations') }}">Reservations</a></li>
+            <li><a href="{{ url_for('pharmacy_reports') }}">Reports</a></li>
+            <li><a href="{{ url_for('support') }}">Help & Support</a></li>
+          </ul>
+        {% endif %}
+      </div>
+
+      <ul class="nav-links">
+        {% if session.get('user_id') %}
+          {# Logged-in Links Based on Role #}
+          {% if session.get('role') == 'patient' %}
+            <li><a href="{{ url_for('home') }}">Home</a></li>
+            <li><a href="{{ url_for('my_reservations') }}">My Reservations</a></li>
+            <li><a href="{{ url_for('upload_prescription') }}">Upload Prescription</a></li>
+            <li><a href="{{ url_for('support') }}">Help & Support</a></li>
+          {% elif session.get('role') == 'pharmacy' %}
+            {% if session.get('pharmacy_status') in ['Pending', 'Rejected'] %}
+              <li><a href="{{ url_for('pharmacy_application_status') }}">Application Status</a></li>
+              <li><a href="{{ url_for('support') }}">Help & Support</a></li>
+            {% endif %}
+          {% elif session.get('role') == 'admin' %}
+            <li><a href="{{ url_for('admin_dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('admin_ticker') }}">Ticker</a></li>
+            <li><a href="{{ url_for('admin_applications') }}">Applications</a></li>
+            <li>
+              <a href="{{ url_for('admin_support') }}">
+                Support Inbox
+                {% if open_tickets_count and open_tickets_count > 0 %}
+                  <span class="badge badge-warning" style="margin-left: 4px; padding: 2px 7px; font-size: 0.72rem;">{{ open_tickets_count }}</span>
+                {% endif %}
+              </a>
+            </li>
+            <li><a href="{{ url_for('admin_pharmacies') }}">Pharmacies</a></li>
+            <li><a href="{{ url_for('admin_patients') }}">Patients</a></li>
+            <li><a href="{{ url_for('admin_reservations') }}">Reservations</a></li>
+            <li><a href="{{ url_for('admin_reports') }}">Reports</a></li>
+          {% endif %}
+
+          <li class="nav-bell-wrapper">
+            <a href="{{ url_for('notifications') }}" class="nav-bell-link" id="nav-bell-link" title="Notifications">
+              {{ icon('bell', 20) }}
+              <span id="nav-bell-badge" class="nav-bell-badge" style="{% if unread_notifications_count and unread_notifications_count > 0 %}display: flex;{% else %}display: none;{% endif %}">{{ '99+' if (unread_notifications_count or 0) > 99 else (unread_notifications_count or 0) }}</span>
+            </a>
+            <!-- Dropdown under bell showing 5 newest notifications -->
+            <div id="nav-bell-dropdown" class="bell-dropdown">
+              <div class="bell-dropdown-header">
+                <strong>Notifications</strong>
+                <a href="{{ url_for('notifications') }}">View all</a>
+              </div>
+              <div id="bell-dropdown-list" class="bell-dropdown-list">
+                <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">Loading...</div>
+              </div>
+              <div class="bell-dropdown-footer">
+                <a href="{{ url_for('notifications') }}">See all notifications &rarr;</a>
+              </div>
+            </div>
+          </li>
+
+          {% if session.get('role') == 'patient' %}
+            <li><span class="nav-role-badge nav-user-badge" title="{{ session.get('user_name') }}">{{ session.get('user_name') }}</span></li>
+          {% elif session.get('role') == 'pharmacy' %}
+            {% if session.get('pharmacy_status') in ['Pending', 'Rejected'] %}
+              <li><span class="nav-role-badge">{{ session.get('pharmacy_status') }} Pharmacy</span></li>
+            {% else %}
+              <li><span class="nav-role-badge nav-user-badge" title="{{ session.get('pharmacy_name') or session.get('user_name') }}">{{ session.get('pharmacy_name') or session.get('user_name') }}</span></li>
+            {% endif %}
+          {% elif session.get('role') == 'admin' %}
+            <li><span class="nav-role-badge">Admin</span></li>
+          {% endif %}
+
+          <li><a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm">Logout</a></li>
+        {% else %}
+          {# Guest Links #}
+          <li><a href="{{ url_for('home') }}">Home</a></li>
+          <li><a href="{{ url_for('upload_prescription') }}">Upload Prescription</a></li>
+          <li><a href="{{ url_for('pharmacy_apply') }}">Pharmacy Partner</a></li>
+          <li><a href="{{ url_for('login') }}">Login</a></li>
+          <li><a href="{{ url_for('register') }}" class="btn-register">Register</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Flash Messages Display -->
+  <div class="container flash-container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash-message flash-{{ category }}">
+            <span>{{ message }}</span>
+            <button class="flash-close">&times;</button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <!-- Main Page Content Block -->
+  <main class="container" style="flex: 1; padding-top: 10px; padding-bottom: 30px;">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Professional Platform Footer -->
+  <footer class="site-footer">
+    <div class="container footer-container">
+      <div class="footer-grid">
+        <!-- Section 1: Company -->
+        <details class="footer-accordion" open>
+          <summary class="footer-summary">
+            <span>Company</span>
+            <span class="footer-chevron">&#9662;</span>
+          </summary>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('about') }}">About Us</a></li>
+            <li><a href="{{ url_for('how_it_works') }}">How it works</a></li>
+            <li><a href="{{ url_for('pharmacy_apply') }}">Partner with MediFind</a></li>
+            <li><a href="{{ url_for('contact') }}">Contact Us</a></li>
+          </ul>
+        </details>
+
+        <!-- Section 2: Our Services -->
+        <details class="footer-accordion" open>
+          <summary class="footer-summary">
+            <span>Our Services</span>
+            <span class="footer-chevron">&#9662;</span>
+          </summary>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('browse_medicines') }}">Search Medicine</a></li>
+            <li><a href="{{ url_for('upload_prescription') }}">Upload Prescription</a></li>
+            <li><a href="{{ url_for('my_reservations') }}">My Reservations</a></li>
+            <li><a href="{{ url_for('browse_pharmacies') }}">Browse Pharmacies</a></li>
+            <li><a href="{{ url_for('browse_medicines') }}">Browse Medicines</a></li>
+          </ul>
+        </details>
+
+        <!-- Section 3: Need Help -->
+        <details class="footer-accordion" open>
+          <summary class="footer-summary">
+            <span>Need Help</span>
+            <span class="footer-chevron">&#9662;</span>
+          </summary>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('faqs') }}">FAQs</a></li>
+            <li><a href="{{ url_for('support') }}">Help & Support</a></li>
+            <li><a href="{{ url_for('contact') }}">Contact Us</a></li>
+          </ul>
+        </details>
+
+        <!-- Section 4: Policy Info -->
+        <details class="footer-accordion" open>
+          <summary class="footer-summary">
+            <span>Policy Info</span>
+            <span class="footer-chevron">&#9662;</span>
+          </summary>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('privacy') }}">Privacy Policy</a></li>
+            <li><a href="{{ url_for('terms') }}">Terms & Conditions</a></li>
+            <li><a href="{{ url_for('refund_policy') }}">Refund & Cancellation Policy</a></li>
+            <li><a href="{{ url_for('disclaimer') }}">Disclaimer</a></li>
+          </ul>
+        </details>
+      </div>
+
+      <!-- Payment Chips -->
+      <div class="footer-meta-block">
+        <div class="payment-chips-row">
+          <span class="payment-chips-label">Payment options:</span>
+          <span class="payment-chip">Online (demo)</span>
+          <span class="payment-chip">Cash on delivery</span>
+        </div>
+      </div>
+
+      <!-- Short Legal Disclaimer -->
+      <p class="footer-disclaimer">
+        Medicines are supplied by independent licensed pharmacies. Prescription medicines are given only against a valid prescription. Prices and availability are set by each pharmacy.
+      </p>
+
+      <!-- Copyright Notice -->
+      <p class="footer-copyright">
+        © 2026 MediFind. All rights reserved.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    // Ensure all footer accordion sections are expanded on screens wider than 900px
+    function updateFooterAccordion() {
+      var isDesktop = window.innerWidth > 900;
+      var accordions = document.querySelectorAll('.footer-accordion');
+      accordions.forEach(function (el) {
+        if (isDesktop) {
+          el.setAttribute('open', '');
+        } else {
+          el.removeAttribute('open');
+        }
+      });
+    }
+    window.addEventListener('DOMContentLoaded', updateFooterAccordion);
+    window.addEventListener('resize', updateFooterAccordion);
+  </script>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% if session.get('user_id') %}
+    <script src="{{ url_for('static', filename='js/notifications.js') }}" data-role="{{ session.get('role', '') }}"></script>
+  {% endif %}
+</body>
+</html>

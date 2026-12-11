@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Registration - MediFind{% endblock %}
+
+{% block content %}
+<div style="max-width: 480px; margin: 40px auto;">
+  <div class="card">
+    <div class="card-header" style="text-align: center; display: block;">
+      <h2 class="card-title">Patient Registration</h2>
+      <p class="card-subtitle">Create your MediFind account to search and reserve medicines</p>
+    </div>
+
+    <form action="{{ url_for('register') }}" method="POST">
+      {{ csrf_field() }}
+      <div class="form-group">
+        <label for="name" class="form-label">Full Name</label>
+        <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Amit Patil" required>
+      </div>
+
+      <div class="form-group">
+        <label for="email" class="form-label">Email Address</label>
+        <input type="email" id="email" name="email" class="form-control" placeholder="name@example.com" required>
+      </div>
+
+      <div class="form-group">
+        <label for="phone" class="form-label">Phone Number</label>
+        <input type="tel" id="phone" name="phone" class="form-control" placeholder="10-digit mobile number (e.g. 9876543210)" pattern="^(\+91[\-\s]?)?[0]?[6-9]\d{9}$" title="Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9" required>
+      </div>
+
+      <div class="form-group">
+        <label for="password" class="form-label">Password</label>
+        <input type="password" id="password" name="password" minlength="8" class="form-control" placeholder="Create a strong password (min 8 characters)" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top: 10px;">Create Account</button>
+    </form>
+
+    <div style="margin-top: 20px; text-align: center; font-size: 0.9rem; border-top: 1px solid var(--border-color); padding-top: 15px;">
+      <p>Already have an account? <a href="{{ url_for('login') }}" style="color: var(--primary); font-weight: 600;">Sign in here</a></p>
+      <p style="margin-top: 6px;">Are you a pharmacy owner? <a href="{{ url_for('pharmacy_apply') }}" style="color: var(--primary); font-weight: 600;">Apply to list your store</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var form = document.querySelector('form');
+  var phoneInput = document.getElementById('phone');
+  if (form && phoneInput) {
+    form.addEventListener('submit', function(e) {
+      var raw = phoneInput.value.trim().replace(/\D/g, '');
+      if (raw.length === 12 && raw.startsWith('91')) {
+        raw = raw.substring(2);
+      } else if (raw.length === 11 && raw.startsWith('0')) {
+        raw = raw.substring(1);
+      }
+      if (!/^[6-9]\d{9}$/.test(raw)) {
+        e.preventDefault();
+        alert('Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
+        phoneInput.focus();
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

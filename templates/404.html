@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Page Not Found - MediFind{% endblock %}
+
+{% block content %}
+<div style="max-width: 550px; margin: 60px auto; text-align: center; padding: 20px;">
+  <div class="card" style="padding: 40px 30px;">
+    <div style="color: var(--primary); margin-bottom: 16px;">{{ icon('search', 48) }}</div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark); margin-bottom: 12px;">Page Not Found</h1>
+    <p style="color: var(--text-muted); font-size: 0.98rem; margin-bottom: 24px; line-height: 1.6;">
+      The page you are looking for does not exist or has been moved.
+    </p>
+    <a href="{{ url_for('home') }}" class="btn btn-primary" style="display: inline-block;">Return to Home</a>
+  </div>
+</div>
+{% endblock %}

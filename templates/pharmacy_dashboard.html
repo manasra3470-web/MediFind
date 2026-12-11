@@ -1,0 +1,402 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Pharmacy Dashboard - MediFind{% endblock %}
+
+{% block content %}
+<style>
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 120px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .kpi-card:hover {
+    box-shadow: var(--shadow-sm);
+  }
+  .kpi-highlight-amber {
+    background: #fffbeb;
+    border-color: #fde68a;
+  }
+  .kpi-highlight-amber .kpi-num {
+    color: #d97706;
+  }
+  .kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .kpi-num {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-dark);
+  }
+  .kpi-label {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-top: 6px;
+  }
+  .kpi-hint {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .dash-main-grid {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 24px;
+    align-items: start;
+    margin-bottom: 24px;
+  }
+  .attention-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: #ffffff;
+    gap: 12px;
+    flex-wrap: wrap;
+    transition: background 0.15s ease;
+  }
+  .attention-row:hover {
+    background: #f8fafc;
+  }
+  .attention-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    flex: 1;
+    min-width: 240px;
+  }
+  .attention-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .glance-card {
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 16px 24px;
+    margin-top: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  @media (max-width: 900px) {
+    .dash-main-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<!-- Header row -->
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;">
+  <div>
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark); margin: 0;">{{ pharmacy.name }}</h1>
+      <span class="badge badge-approved" style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; font-size: 0.78rem; font-weight: 600;">
+        {{ icon('shield', 13) }} Verified
+      </span>
+    </div>
+    <div style="color: var(--text-muted); font-size: 0.92rem; margin-top: 4px;">
+      {{ pharmacy.owner_name or session.get('user_name') }}
+    </div>
+  </div>
+  <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+    <a href="{{ url_for('pharmacy_inventory') }}" class="btn btn-outline" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;">
+      {{ icon('pill', 15) }} Add stock
+    </a>
+    <a href="{{ url_for('pharmacy_reservations') }}" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;">
+      {{ icon('document', 15) }} View all orders
+    </a>
+  </div>
+</div>
+
+<!-- KPI Cards Grid -->
+<div class="kpi-grid">
+  <!-- 1. New orders (highlight in amber when above 0) -->
+  <div class="kpi-card {% if stats.pending_reservations > 0 %}kpi-highlight-amber{% endif %}">
+    <div class="kpi-top">
+      <span class="kpi-label">New orders</span>
+      <span style="color: {% if stats.pending_reservations > 0 %}#d97706{% else %}var(--text-muted){% endif %};">{{ icon('bell', 20) }}</span>
+    </div>
+    <div>
+      <div class="kpi-num">{{ stats.pending_reservations }}</div>
+      <div class="kpi-hint">Waiting for your reply</div>
+    </div>
+  </div>
+
+  <!-- 2. Completed today -->
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Completed today</span>
+      <span style="color: #16a34a;">{{ icon('check', 20) }}</span>
+    </div>
+    <div>
+      <div class="kpi-num" style="color: #16a34a;">{{ stats.today_completed }}</div>
+      <div class="kpi-hint">Handed over or delivered</div>
+    </div>
+  </div>
+
+  <!-- 3. Low stock -->
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Low stock</span>
+      <span style="color: #dc2626;">{{ icon('alert', 20) }}</span>
+    </div>
+    <div>
+      <div class="kpi-num" style="color: #dc2626;">{{ stats.low_stock }}</div>
+      <div class="kpi-hint">Medicines under 10 units</div>
+    </div>
+  </div>
+
+  <!-- 4. Expiring soon -->
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Expiring soon</span>
+      <span style="color: #b45309;">{{ icon('clock', 20) }}</span>
+    </div>
+    <div>
+      <div class="kpi-num" style="color: #b45309;">{{ stats.expiring_soon or 0 }}</div>
+      <div class="kpi-hint">Within 30 days</div>
+    </div>
+  </div>
+
+  <!-- 5. Rating -->
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Rating</span>
+      <span style="color: #f59e0b;">{{ icon('star', 20, class='', filled=True) }}</span>
+    </div>
+    <div>
+      <div class="kpi-num" style="color: #d97706; display: flex; align-items: center; gap: 4px;">
+        {% if avg_stars %}
+          {{ "%.1f"|format(avg_stars) }}
+        {% else %}
+          New
+        {% endif %}
+      </div>
+      <div class="kpi-hint">from {{ rating_count }} review{{ 's' if rating_count != 1 else '' }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Two Columns Section -->
+<div class="dash-main-grid">
+  <!-- Left Column: Needs your attention -->
+  <div class="card" style="padding: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <div>
+        <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-dark); margin: 0;">Needs your attention</h2>
+        <span style="font-size: 0.82rem; color: var(--text-muted);">Pending orders waiting for acceptance or rejection</span>
+      </div>
+      {% if pending_reservations %}
+        <span class="badge badge-pending">{{ pending_reservations|length }} waiting</span>
+      {% endif %}
+    </div>
+
+    {% if pending_reservations %}
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        {% for r in pending_reservations[:5] %}
+          <div class="attention-row">
+            <div class="attention-meta">
+              <div>
+                <strong style="color: var(--text-dark); font-size: 0.92rem;">#{{ r.id }}</strong>
+                <span style="color: var(--text-muted); font-size: 0.85rem; margin-left: 6px;">{{ r.patient_name.split()[0] if r.patient_name else 'Patient' }}</span>
+              </div>
+
+              <div style="font-size: 0.88rem; color: var(--text-dark);">
+                <strong>{{ r.medicine_name }}</strong> &times; {{ r.quantity }}
+              </div>
+
+              {% if r.delivery_type == 'delivery' %}
+                <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.74rem; padding: 2px 8px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('truck', 12) }} Delivery
+                </span>
+              {% else %}
+                <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 0.74rem; padding: 2px 8px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">
+                  {{ icon('store', 12) }} Pickup
+                </span>
+              {% endif %}
+
+              <div>
+                {% if r.is_expired %}
+                  <span style="color: #dc2626; font-weight: 700; font-size: 0.82rem;">Expired</span>
+                {% else %}
+                  <span class="countdown-timer" data-expires="{{ r.expires_iso }}" style="color: {% if r.is_urgent %}#dc2626{% else %}#b45309{% endif %}; font-weight: 600; font-size: 0.82rem;">
+                    {{ r.time_left_str }}
+                  </span>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="attention-actions">
+              <!-- Accept Form -->
+              <form action="{{ url_for('pharmacy_accept_reservation', reservation_id=r.id) }}" method="POST" style="display:inline;">
+                {{ csrf_field() }}
+                <button type="submit" class="btn btn-primary btn-sm" style="padding: 4px 10px; font-size: 0.82rem;">Accept</button>
+              </form>
+
+              <!-- Reject Form with Reason Prompt -->
+              <form action="{{ url_for('pharmacy_reject_reservation', reservation_id=r.id) }}" method="POST" style="display:inline;" onsubmit="var reason = prompt('Please enter rejection reason:'); if (!reason || !reason.trim()) return false; this.reject_reason.value = reason.trim(); return true;">
+                {{ csrf_field() }}
+                <input type="hidden" name="reject_reason" value="">
+                <button type="submit" class="btn btn-outline btn-sm" style="padding: 4px 10px; font-size: 0.82rem; color: #dc2626; border-color: #fca5a5;">Reject</button>
+              </form>
+
+              <!-- View Link -->
+              <a href="{{ url_for('pharmacy_reservations') }}" class="btn btn-outline btn-sm" style="padding: 4px 10px; font-size: 0.82rem;">View</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 48px 16px; color: var(--text-muted);">
+        <div style="color: #10b981; margin-bottom: 8px;">{{ icon('check', 36) }}</div>
+        <h3 style="font-size: 1.05rem; font-weight: 600; color: var(--text-dark); margin: 0 0 4px 0;">You are all caught up</h3>
+        <p style="font-size: 0.88rem; margin: 0;">No orders are waiting for your reply right now.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Right Column: Stock Alerts & Recent Reviews -->
+  <div style="display: flex; flex-direction: column; gap: 24px;">
+    <!-- Stock Alerts -->
+    <div class="card" style="padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--text-dark); margin: 0;">Stock alerts</h2>
+        <a href="{{ url_for('pharmacy_inventory') }}" class="btn btn-outline btn-sm" style="font-size: 0.78rem; padding: 2px 8px;">Inventory &rarr;</a>
+      </div>
+
+      {% if stock_alerts %}
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          {% for item in stock_alerts %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.88rem;">
+              <div>
+                <strong style="color: var(--text-dark); display: block;">{{ item.medicine_name }}</strong>
+                {% if item.quantity < 10 %}
+                  <span style="color: #dc2626; font-size: 0.8rem; font-weight: 600;">Only {{ item.quantity }} left</span>
+                {% elif item.expiry_date %}
+                  <span style="color: #b45309; font-size: 0.8rem; font-weight: 600;">Expires {{ item.expiry_date }}</span>
+                {% endif %}
+              </div>
+              <a href="{{ url_for('pharmacy_inventory') }}" class="btn btn-outline btn-sm" style="font-size: 0.78rem; padding: 2px 8px;">Update</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0;">All stock levels and expiries look good.</p>
+      {% endif %}
+    </div>
+
+    <!-- Recent Reviews -->
+    <div class="card" style="padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--text-dark); margin: 0;">Recent reviews</h2>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Last 3</span>
+      </div>
+
+      {% if recent_reviews %}
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          {% for rev in recent_reviews[:3] %}
+            <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <strong style="color: var(--text-dark); font-size: 0.88rem;">{{ rev.patient_first_name }}</strong>
+                <span style="display: inline-flex; align-items: center; gap: 2px; color: #f59e0b;">
+                  {% for i in range(rev.stars) %}{{ icon('star', 12, class='', filled=True) }}{% endfor %}{% for i in range(5 - rev.stars) %}{{ icon('star', 12, class='', filled=False) }}{% endfor %}
+                </span>
+              </div>
+              <p style="font-size: 0.84rem; color: var(--text-dark); margin: 0; font-style: italic; line-height: 1.4;">
+                {% if rev.comment %}
+                  &ldquo;{{ rev.comment }}&rdquo;
+                {% else %}
+                  <span style="color: var(--text-muted);">No written comment.</span>
+                {% endif %}
+              </p>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0;">No reviews received yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Bottom: Today at a glance (slim row) -->
+<div class="glance-card">
+  <div>
+    <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-dark); margin: 0;">Today at a glance</h3>
+    <p style="font-size: 0.82rem; color: var(--text-muted); margin: 2px 0 0 0;">Summary of store activity today</p>
+  </div>
+  <div style="display: flex; gap: 32px; align-items: center; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <div style="color: var(--primary);">{{ icon('document', 20) }}</div>
+      <div>
+        <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-dark); line-height: 1.1;">{{ orders_today or 0 }}</div>
+        <div style="font-size: 0.78rem; color: var(--text-muted);">Orders today</div>
+      </div>
+    </div>
+    <div style="height: 32px; width: 1px; background: var(--border-color);"></div>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <div style="color: #16a34a;">{{ icon('rupee', 20) }}</div>
+      <div>
+        <div style="font-size: 1.25rem; font-weight: 700; color: #16a34a; line-height: 1.1;">₹{{ "%.2f"|format(sales_today or 0) }}</div>
+        <div style="font-size: 0.78rem; color: var(--text-muted);">Sales today (completed)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function updateCountdowns() {
+    var timers = document.querySelectorAll('.countdown-timer');
+    var now = new Date();
+    timers.forEach(function(el) {
+      var expStr = el.getAttribute('data-expires');
+      if (!expStr) return;
+      var exp = new Date(expStr);
+      var diff = Math.floor((exp - now) / 1000);
+      if (diff <= 0) {
+        el.textContent = "Expired";
+        el.style.color = "#dc2626";
+        el.style.fontWeight = "700";
+      } else {
+        var h = Math.floor(diff / 3600);
+        var m = Math.floor((diff % 3600) / 60);
+        el.textContent = (h > 0 ? h + "h " : "") + m + "m left";
+        if (diff < 900) {
+          el.style.color = "#dc2626";
+          el.style.fontWeight = "700";
+        } else {
+          el.style.color = "#b45309";
+          el.style.fontWeight = "600";
+        }
+      }
+    });
+  }
+  setInterval(updateCountdowns, 60000);
+  document.addEventListener('DOMContentLoaded', updateCountdowns);
+</script>
+{% endblock %}

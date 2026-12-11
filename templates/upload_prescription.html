@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Upload Prescription - MediFind{% endblock %}
+
+{% block content %}
+<div style="max-width: 680px; margin: 30px auto;">
+  <div class="card">
+    <div class="card-header" style="text-align: center;">
+      <h1 class="card-title" style="font-size: 1.6rem;">Upload Doctor's Prescription</h1>
+      <p class="card-subtitle">Upload your prescription. We read the medicines and show which nearby pharmacies have
+        them.</p>
+    </div>
+
+    {% if no_medicines_found %}
+    <div class="alert alert-warning" style="text-align: center; margin-bottom: 24px; padding: 18px;">
+      <p style="font-size: 0.96rem; font-weight: 600; color: #92400e; margin-bottom: 14px;">
+        We could not read any medicine names from this file. Please upload a clearer, straight, well-lit photo or PDF.
+      </p>
+      {% if preview_path %}
+      <div style="margin: 10px auto 14px; text-align: center;">
+        <div style="position: relative; display: inline-block;">
+          <img src="{{ url_for('prescription_temp_preview', filename=preview_path) }}" alt="Prescription preview"
+            style="max-height: 200px; max-width: 100%; border-radius: 6px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+          {% if is_pdf %}
+          <span
+            style="position: absolute; bottom: 6px; right: 6px; background: #dc2626; color: white; font-size: 0.7rem; font-weight: 700; padding: 1px 5px; border-radius: 3px;">PDF</span>
+          {% endif %}
+        </div>
+        {% if is_pdf and page_count %}
+        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">{{ page_count }} page{{ 's' if
+          page_count > 1 else '' }}</div>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+        <a href="{{ url_for('upload_prescription') }}" class="btn btn-primary btn-sm">Upload again</a>
+        <a href="{{ url_for('home') }}" class="btn btn-outline btn-sm">Search medicines manually</a>
+      </div>
+    </div>
+    {% endif %}
+
+    <form id="rx-upload-form" action="{{ url_for('upload_prescription') }}" method="POST" enctype="multipart/form-data"
+      onsubmit="return handlePrescriptionSubmit(event)">
+      {{ csrf_field() }}
+      <!-- Prescription File Box -->
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label for="rx-file-input" class="form-label" style="font-weight: 600;">
+          Select Prescription (Image or PDF) <span style="color: #dc2626;">*</span>
+        </label>
+        <div
+          style="background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: var(--radius-sm); padding: 24px; text-align: center;">
+          <input type="file" name="prescription" id="rx-file-input" class="form-control"
+            style="max-width: 400px; margin: 0 auto;" accept="image/*,application/pdf" required
+            onchange="handleImageSelected(event)">
+
+          <div style="margin-top: 10px;">
+            <button type="button" id="take-photo-btn" class="btn btn-outline btn-sm"
+              onclick="document.getElementById('rx-camera-input').click()" style="display: inline-flex; align-items: center; gap: 6px;">
+              {{ icon('upload', 14) }} Take a photo
+            </button>
+            <input type="file" id="rx-camera-input" accept="image/*" capture="environment" style="display: none;"
+              onchange="handleCameraSelected(event)">
+          </div>
+
+          <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 10px; margin-bottom: 0;">
+            Supported formats: JPG, PNG, WEBP, BMP, TIFF, PDF, up to 10 MB
+          </p>
+          <div id="rx-file-error"
+            style="color: #dc2626; font-size: 0.88rem; margin-top: 8px; display: none; font-weight: 600;"></div>
+
+          <!-- Preview Area -->
+          <div id="rx-preview-container" style="display: none; margin-top: 16px; text-align: center;">
+            <div style="position: relative; display: inline-block;">
+              <img id="rx-img-preview" src="" alt="Prescription preview"
+                style="max-width: 100%; max-height: 280px; object-fit: contain; border-radius: 6px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+              <span id="rx-pdf-badge"
+                style="display: none; position: absolute; bottom: 8px; right: 8px; background: #dc2626; color: white; font-size: 0.7rem; font-weight: 700; padding: 2px 6px; border-radius: 3px;">PDF</span>
+            </div>
+            <div id="rx-page-count"
+              style="display: none; font-size: 0.82rem; color: var(--text-muted); margin-top: 6px; font-weight: 600;">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <button type="submit" id="check-btn" class="btn btn-primary btn-block"
+        style="padding: 12px; font-size: 1rem; font-weight: 600;">
+        Check availability
+      </button>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  function handleCameraSelected(e) {
+    if (e.target.files && e.target.files[0]) {
+      var file = e.target.files[0];
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        document.getElementById('rx-file-input').files = dt.files;
+      } catch (err) { }
+      handleImageSelected({ target: { files: [file] } });
+    }
+  }
+
+  function handleImageSelected(e) {
+    var file = e.target.files ? e.target.files[0] : null;
+    var errEl = document.getElementById('rx-file-error');
+    var container = document.getElementById('rx-preview-container');
+    var imgPreview = document.getElementById('rx-img-preview');
+    var pdfBadge = document.getElementById('rx-pdf-badge');
+    var pageCountEl = document.getElementById('rx-page-count');
+
+    if (!file) {
+      container.style.display = 'none';
+      return;
+    }
+
+    var ext = file.name.split('.').pop().toLowerCase();
+    var validExts = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tiff', 'tif', 'pdf'];
+
+    if (!validExts.includes(ext) || file.size > 10 * 1024 * 1024) {
+      errEl.innerText = "Please select a valid file (JPG, PNG, WEBP, BMP, TIFF, PDF, up to 10 MB).";
+      errEl.style.display = "block";
+      e.target.value = "";
+      container.style.display = 'none';
+      return;
+    }
+
+    errEl.style.display = "none";
+    container.style.display = 'block';
+
+    if (ext === 'pdf') {
+      pdfBadge.style.display = 'inline-block';
+      pageCountEl.style.display = 'block';
+      pageCountEl.innerText = "Loading PDF preview...";
+
+      var fileReader = new FileReader();
+      fileReader.onload = function () {
+        if (window.pdfjsLib) {
+          var typedarray = new Uint8Array(this.result);
+          pdfjsLib.getDocument(typedarray).promise.then(function (pdf) {
+            var numPages = pdf.numPages;
+            pageCountEl.innerText = numPages + (numPages === 1 ? ' page' : ' pages');
+            pdf.getPage(1).then(function (page) {
+              var viewport = page.getViewport({ scale: 1.0 });
+              var scale = Math.min(2.0, 900 / viewport.width);
+              var scaledViewport = page.getViewport({ scale: scale });
+              var canvas = document.createElement('canvas');
+              canvas.height = scaledViewport.height;
+              canvas.width = scaledViewport.width;
+              var renderContext = {
+                canvasContext: canvas.getContext('2d'),
+                viewport: scaledViewport
+              };
+              page.render(renderContext).promise.then(function () {
+                imgPreview.src = canvas.toDataURL('image/png');
+              });
+            });
+          }).catch(function () {
+            pageCountEl.innerText = "PDF Document";
+          });
+        } else {
+          pageCountEl.innerText = "PDF Document";
+        }
+      };
+      fileReader.readAsArrayBuffer(file);
+    } else {
+      pdfBadge.style.display = 'none';
+      pageCountEl.style.display = 'none';
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        imgPreview.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function handlePrescriptionSubmit(e) {
+    var fileInput = document.getElementById('rx-file-input');
+    if (!fileInput.files || !fileInput.files[0]) {
+      alert("Please select a prescription file.");
+      e.preventDefault();
+      return false;
+    }
+
+    var btn = document.getElementById('check-btn');
+    btn.disabled = true;
+    btn.innerText = "Reading your prescription...";
+    return true;
+  }
+</script>
+{% endblock %}

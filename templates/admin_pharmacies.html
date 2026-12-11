@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}All Pharmacies - Admin MediFind{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">All Registered Pharmacies</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Manage active, pending, suspended, and rejected pharmacy partner stores.</p>
+  </div>
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">&larr; Back to Dashboard</a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Store Name</th>
+          <th>Owner & Contact</th>
+          <th>Address</th>
+          <th>License / GST</th>
+          <th>Rating</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pharmacies %}
+          <tr>
+            <td>
+              <strong>{{ p.name }}</strong>
+            </td>
+            <td>
+              {{ p.owner_name }}<br>
+              <small style="color: var(--text-muted);">{{ p.phone }}<br>{{ p.email }}</small>
+            </td>
+            <td><small>{{ p.address }}</small></td>
+            <td>
+              <small>Lic: <code>{{ p.license_no }}</code><br>GST: <code>{{ p.gst_no }}</code></small>
+              {% if p.document_path %}
+                <div style="margin-top: 4px;">
+                  <a href="{{ url_for('pharmacy_license_document', pharmacy_id=p.id) }}" target="_blank" class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
+                    {{ icon('document', 12) }} View License
+                  </a>
+                </div>
+              {% endif %}
+            </td>
+            <td>
+              {% if p.avg_rating %}
+                <strong style="color: #d97706; font-size: 0.92rem; display: inline-flex; align-items: center; gap: 3px;">
+                  {{ icon('star', 13, class='', filled=True) }} {{ "%.1f"|format(p.avg_rating) }}
+                </strong>
+                <span style="color: var(--text-muted); font-size: 0.82rem;">({{ p.rating_count }})</span>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.85rem;">New</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if p.status == 'Approved' %}
+                <span class="badge badge-approved">Approved</span>
+              {% elif p.status == 'Pending' %}
+                <span class="badge badge-warning">Pending</span>
+              {% elif p.status == 'Suspended' %}
+                <span class="badge badge-suspended">Suspended</span>
+              {% elif p.status == 'Rejected' %}
+                <span class="badge badge-rejected">Rejected</span>
+                {% if p.reject_reason %}
+                  <div style="font-size: 0.75rem; color: #b91c1c; margin-top: 4px;">Reason: {{ p.reject_reason }}</div>
+                {% endif %}
+              {% endif %}
+            </td>
+            <td>
+              {% if p.status == 'Approved' %}
+                <form action="{{ url_for('admin_suspend', pharmacy_id=p.id) }}" method="POST" style="display:inline;">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Suspend this pharmacy? Patients will no longer see its stock.');">
+                    Suspend
+                  </button>
+                </form>
+              {% elif p.status == 'Suspended' %}
+                <form action="{{ url_for('admin_reactivate', pharmacy_id=p.id) }}" method="POST" style="display:inline;">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('Reactivate this pharmacy?');">
+                    Reactivate
+                  </button>
+                </form>
+              {% elif p.status == 'Pending' %}
+                <a href="{{ url_for('admin_applications') }}" class="btn btn-primary btn-sm">Review</a>
+              {% else %}
+                <span style="font-size: 0.8rem; color: var(--text-muted);">-</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Patient Reviews Moderation -->
+<div class="card" style="margin-top: 24px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Customer Reviews & Moderation</h2>
+      <p class="card-subtitle">Review patient feedback. Admin can delete inappropriate comments (the stars stay counted).</p>
+    </div>
+  </div>
+
+  {% if reviews %}
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Pharmacy</th>
+            <th>Patient</th>
+            <th>Rating</th>
+            <th>Comment</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rev in reviews %}
+            <tr>
+              <td><small style="color: var(--text-muted);">{{ rev.created_at }}</small></td>
+              <td><strong>{{ rev.pharmacy_name }}</strong></td>
+              <td>{{ rev.patient_name }}</td>
+              <td>
+                <span style="color: #f59e0b; font-weight: 700; display: inline-flex; align-items: center; gap: 3px;">
+                  {{ icon('star', 13, class='', filled=True) }} {{ rev.stars }} / 5
+                </span>
+              </td>
+              <td>
+                <span style="font-size: 0.88rem; color: var(--text-dark);">&ldquo;{{ rev.comment }}&rdquo;</span>
+              </td>
+              <td>
+                <form action="{{ url_for('admin_delete_rating_comment', rating_id=rev.id) }}" method="POST" style="display:inline;">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this comment? The star rating will remain counted.');">
+                    Delete Comment
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div style="text-align: center; padding: 28px; color: var(--text-muted);">
+      <p>No customer review comments to display.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

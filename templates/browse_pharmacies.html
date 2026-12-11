@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Browse Approved Pharmacies - MediFind{% endblock %}
+
+{% block content %}
+<div class="browse-page-container">
+  <!-- Page Header -->
+  <div class="static-page-header" style="margin-bottom: 20px;">
+    <h1 class="static-page-title">Browse Verified Pharmacies</h1>
+    <p class="static-page-subtitle">Connect with licensed partner medical stores. View counter ratings, locations, and contact pharmacists directly.</p>
+  </div>
+
+  <!-- Search & Location Filter Bar -->
+  <div class="card" style="padding: 18px 20px; margin-bottom: 24px;">
+    <form action="{{ url_for('browse_pharmacies') }}" method="GET" class="browse-search-form">
+      <div style="flex: 1; display: flex; gap: 10px; flex-wrap: wrap;">
+        <input type="text" name="q" value="{{ q or '' }}" placeholder="Search pharmacy by name or street..." class="form-control" style="flex: 1; min-width: 200px; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+        <input type="hidden" name="lat" id="browse-lat" value="{{ user_lat if user_lat else '0.0' }}">
+        <input type="hidden" name="lng" id="browse-lng" value="{{ user_lng if user_lng else '0.0' }}">
+        <button type="submit" class="btn btn-primary" style="padding: 10px 20px;">
+          Filter Stores
+        </button>
+        {% if q or user_lat %}
+          <a href="{{ url_for('browse_pharmacies') }}" class="btn btn-outline" style="padding: 10px 16px;">
+            Clear
+          </a>
+        {% endif %}
+      </div>
+    </form>
+
+    <div style="margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="getUserLocation('browse-lat', 'browse-lng', 'browse-loc-status')" style="display: inline-flex; align-items: center; gap: 4px;">
+        {{ icon('pin', 14) }} Find Nearest Stores
+      </button>
+      <span id="browse-loc-status" style="font-size: 0.85rem; color: var(--text-muted);">
+        {% if user_lat and user_lng %}
+          Sorted by nearest stores from your detected location.
+        {% else %}
+          Detect location to sort by nearest pharmacies.
+        {% endif %}
+      </span>
+    </div>
+  </div>
+
+  <!-- Pharmacies Grid -->
+  {% if pharmacies %}
+    <div class="pharmacies-browse-grid">
+      {% for p in pharmacies %}
+        {% set ph_clean = p.phone | clean_phone %}
+        <div class="pharmacy-browse-card">
+          <div class="pharmacy-browse-header">
+            <div>
+              <h2 class="pharmacy-browse-name">{{ p.name }}</h2>
+              <div class="pharmacy-browse-address">{{ p.address }}</div>
+            </div>
+            <span class="badge badge-success" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.76rem; padding: 3px 8px; flex-shrink: 0;">
+              &#10003; Verified Partner
+            </span>
+          </div>
+
+          <!-- Rating & Distance Metrics -->
+          <div class="pharmacy-metrics-row">
+            <div class="pharmacy-rating-pill">
+              {% if p.avg_rating %}
+                <span style="color: #f59e0b; display: inline-flex; align-items: center;">{{ icon('star', 13, class='', filled=True) }}</span>
+                <strong>{{ p.avg_rating }}</strong>
+                <span style="color: var(--text-muted); font-size: 0.8rem;">({{ p.review_count }})</span>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.82rem; display: inline-flex; align-items: center; gap: 3px;">{{ icon('star', 12, class='', filled=True) }} Newly Verified</span>
+              {% endif %}
+            </div>
+
+            {% if p.distance_km is not none %}
+              <div class="pharmacy-distance-pill" style="display: inline-flex; align-items: center; gap: 4px;">
+                {{ icon('pin', 12) }} {{ p.distance_km }} km away
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Contact Buttons -->
+          <div class="pharmacy-browse-actions">
+            {% if ph_clean %}
+              <a href="tel:{{ ph_clean }}" class="btn btn-outline btn-sm" style="flex: 1; justify-content: center; display: inline-flex; align-items: center; gap: 6px; color: #0f766e; border-color: #99f6e4;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+                Call
+              </a>
+              <a href="{{ ph_clean | whatsapp_link('Hello, I am inquiring about medicine availability at ' ~ p.name ~ '.') }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-pill btn-sm" style="flex: 1; justify-content: center;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                </svg>
+                WhatsApp
+              </a>
+            {% else %}
+              <span style="font-size: 0.85rem; color: var(--text-muted); font-style: italic;">Contact details available during order checkout</span>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card" style="padding: 40px; text-align: center; color: var(--text-muted);">
+      <p style="font-size: 1.05rem; margin-bottom: 12px;">No pharmacies match your filter.</p>
+      <a href="{{ url_for('browse_pharmacies') }}" class="btn btn-outline btn-sm">View All Approved Stores</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

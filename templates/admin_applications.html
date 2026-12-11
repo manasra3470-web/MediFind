@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Pharmacy Applications - Admin MediFind{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Pharmacy Verification & Applications</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">Review uploaded certificates and verify pharmacies before allowing them on MediFind.</p>
+  </div>
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">&larr; Back to Dashboard</a>
+</div>
+
+{% if applications %}
+  {% for app in applications %}
+    <div class="card" style="border-left: 4px solid #ea580c;">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{{ app.name }}</h2>
+          <span class="card-subtitle">Applied on: {{ app.address }}</span>
+        </div>
+        <span class="badge badge-warning">Pending Review</span>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 16px;">
+        <div>
+          <strong style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase;">Owner Information</strong>
+          <p style="margin-top: 4px;"><strong>{{ app.owner_name }}</strong></p>
+          <p style="font-size: 0.9rem; color: var(--text-muted);">Email: {{ app.email }}</p>
+          {% set c_phone = app.phone | clean_phone %}
+          <p style="font-size: 0.9rem; color: var(--text-muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 4px;">
+            <span>Phone: {{ c_phone or app.phone or 'Not provided' }}</span>
+            {% if c_phone %}
+              <a href="tel:{{ c_phone }}" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; font-size: 0.78rem; text-decoration: none; color: #0f766e; border-color: #99f6e4;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                Call
+              </a>
+              <button type="button" class="btn btn-outline btn-sm" onclick="copyPhoneNumber(this, '{{ c_phone }}')" style="padding: 1px 6px; font-size: 0.75rem;">
+                Copy
+              </button>
+            {% endif %}
+          </p>
+        </div>
+
+        <div>
+          <strong style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase;">Legal Credentials</strong>
+          <p style="margin-top: 4px;">License No: <code>{{ app.license_no }}</code></p>
+          <p style="font-size: 0.9rem;">GST No: <code>{{ app.gst_no }}</code></p>
+          <p style="font-size: 0.85rem; color: var(--text-muted);">GPS: ({{ app.lat }}, {{ app.lng }})</p>
+        </div>
+
+        <div>
+          <strong style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase;">License Document</strong>
+          <div style="margin-top: 6px;">
+            {% if app.document_path %}
+              <a href="{{ url_for('pharmacy_license_document', pharmacy_id=app.id) }}" target="_blank" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 4px;">
+                {{ icon('document', 14) }} View Uploaded Document
+              </a>
+            {% else %}
+              <span style="font-size: 0.85rem; color: var(--text-muted);">No document uploaded (Demo record)</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons Row -->
+      <div style="border-top: 1px solid var(--border-color); padding-top: 14px; display: flex; gap: 12px; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap;">
+        <!-- Approve Form -->
+        <form action="{{ url_for('admin_approve', pharmacy_id=app.id) }}" method="POST">
+          {{ csrf_field() }}
+          <button type="submit" class="btn btn-success" onclick="return confirm('Approve this pharmacy? They will be able to log in and sell medicines immediately.');" style="display: inline-flex; align-items: center; gap: 6px;">
+            {{ icon('check', 14) }} Approve Pharmacy
+          </button>
+        </form>
+
+        <!-- Reject Form with Reason input -->
+        <form action="{{ url_for('admin_reject', pharmacy_id=app.id) }}" method="POST" style="display: flex; gap: 8px;">
+          {{ csrf_field() }}
+          <input type="text" name="reject_reason" class="form-control" style="width: 240px; padding: 6px 10px; font-size: 0.88rem;" placeholder="Rejection reason..." required>
+          <button type="submit" class="btn btn-danger" onclick="return confirm('Reject this application?');" style="display: inline-flex; align-items: center; gap: 6px;">
+            {{ icon('x', 14) }} Reject
+          </button>
+        </form>
+      </div>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="card" style="text-align: center; padding: 48px;">
+    <h3 style="color: var(--text-dark); margin-bottom: 6px;">All Caught Up!</h3>
+    <p style="color: var(--text-muted);">There are no pending pharmacy applications requiring verification.</p>
+  </div>
+{% endif %}
+{% endblock %}

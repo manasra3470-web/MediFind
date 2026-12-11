@@ -1,0 +1,40 @@
+{# Reservation Status Timeline #}
+{% if r.status in ['Rejected', 'Expired', 'Cancelled'] %}
+  <div style="margin: 10px 0;">
+    <span class="timeline-terminal-badge {% if r.status == 'Rejected' %}timeline-terminal-rejected{% else %}timeline-terminal-expired{% endif %}">
+      {{ r.status }}
+    </span>
+  </div>
+{% else %}
+  {% set is_delivery = (r.delivery_type == 'delivery') %}
+  {% if is_delivery %}
+    {% set steps = ['Pending', 'Accepted', 'Ready', 'Out for delivery', 'Completed'] %}
+  {% else %}
+    {% set steps = ['Pending', 'Accepted', 'Ready', 'Completed'] %}
+  {% endif %}
+
+  {% set current_status = 'Completed' if r.status in ['Completed', 'Delivered'] else r.status %}
+  {% set ns = namespace(curr_idx=0) %}
+  {% for s in steps %}
+    {% if s == current_status %}
+      {% set ns.curr_idx = loop.index0 %}
+    {% endif %}
+  {% endfor %}
+
+  <div class="timeline-container">
+    <div class="timeline-bar">
+      {% for s in steps %}
+        {% set step_idx = loop.index0 %}
+        {% set is_reached = (step_idx < ns.curr_idx) %}
+        {% set is_current = (step_idx == ns.curr_idx) %}
+        <div class="timeline-step">
+          {% if not loop.last %}
+            <div class="timeline-line {% if is_reached %}reached{% endif %}"></div>
+          {% endif %}
+          <div class="timeline-circle {% if is_reached %}reached{% elif is_current %}current{% endif %}"></div>
+          <span class="timeline-label {% if is_reached %}reached{% elif is_current %}current{% endif %}">{{ s }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}

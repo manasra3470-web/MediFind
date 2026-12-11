@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Registered Patients - Admin MediFind{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 700; color: var(--text-dark);">Registered Patients</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem;">List of all patient accounts registered on the MediFind platform.</p>
+  </div>
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">&larr; Back to Dashboard</a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Patient ID</th>
+          <th>Full Name</th>
+          <th>Email Address</th>
+          <th>Phone Number</th>
+          <th>Total Reservations</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for patient in patients %}
+          <tr>
+            <td>#{{ patient.id }}</td>
+            <td><strong>{{ patient.name }}</strong></td>
+            <td>{{ patient.email }}</td>
+            <td>{{ patient.phone or 'Not provided' }}</td>
+            <td><span class="badge badge-info">{{ patient.reservation_count }} reservations</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

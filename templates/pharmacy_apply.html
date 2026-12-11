@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Pharmacy Partner Application - MediFind{% endblock %}
+
+{% block content %}
+<div style="max-width: 680px; margin: 30px auto;">
+  <div class="card">
+    <div class="card-header" style="text-align: center; display: block;">
+      <h2 class="card-title">Pharmacy Partner Application</h2>
+      <p class="card-subtitle">Join MediFind to manage your inventory and receive patient reservations</p>
+    </div>
+
+    <form action="{{ url_for('pharmacy_apply') }}" method="POST" enctype="multipart/form-data">
+      {{ csrf_field() }}
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pharmacy_name" class="form-label">Pharmacy / Medical Store Name</label>
+          <input type="text" id="pharmacy_name" name="pharmacy_name" class="form-control" placeholder="e.g. Sanjivani Medical Store" required>
+        </div>
+
+        <div class="form-group">
+          <label for="owner_name" class="form-label">Owner Full Name</label>
+          <input type="text" id="owner_name" name="owner_name" class="form-control" placeholder="e.g. Ramesh Joshi" required>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="email" class="form-label">Email Address (Used for Login)</label>
+          <input type="email" id="email" name="email" class="form-control" placeholder="store@example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="phone" class="form-label">Phone Number</label>
+          <input type="tel" id="phone" name="phone" class="form-control" placeholder="10-digit mobile number" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="address" class="form-label">Complete Store Address</label>
+        <textarea id="address" name="address" rows="2" class="form-control" placeholder="Shop number, street, landmark, city, state" required></textarea>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="license_no" class="form-label">Drug License Number</label>
+          <input type="text" id="license_no" name="license_no" class="form-control" placeholder="e.g. MH-NZ-102938" required>
+        </div>
+
+        <div class="form-group">
+          <label for="gst_no" class="form-label">GST Number</label>
+          <input type="text" id="gst_no" name="gst_no" class="form-control" placeholder="e.g. 27AABCS1429B1Z2" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="license_doc" class="form-label">Upload Drug License Certificate (Image or PDF)</label>
+        <input type="file" id="license_doc" name="license_doc" class="form-control" accept="image/*,.pdf">
+        <div class="form-text">Admin will review this document before approving your store.</div>
+      </div>
+
+      <!-- Location Picker Section -->
+      <div class="card" style="background: #f8fafc; border: 1px dashed var(--border-color); padding: 16px; margin: 16px 0;">
+        <label class="form-label" style="margin-bottom: 6px;">Pharmacy Location (For distance calculations)</label>
+        <p class="form-text" style="margin-bottom: 12px;">Click the button below to detect your store's location automatically.</p>
+
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="getUserLocation('lat', 'lng', 'geo-status')" style="display: inline-flex; align-items: center; gap: 6px;">
+            {{ icon('pin', 14) }} Pick My Pharmacy Location
+          </button>
+          <span id="geo-status" style="font-size: 0.88rem; font-weight: 600; color: #0f766e;"></span>
+        </div>
+
+        <!-- Coordinates saved internally in the form -->
+        <input type="hidden" id="lat" name="lat" value="21.3487">
+        <input type="hidden" id="lng" name="lng" value="74.8800">
+      </div>
+
+      <div class="form-group">
+        <label for="password" class="form-label">Account Password</label>
+        <input type="password" id="password" name="password" minlength="8" class="form-control" placeholder="Create a password for your pharmacy login (min 8 characters)" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top: 15px;">Submit Pharmacy Application</button>
+    </form>
+
+    <div style="margin-top: 20px; text-align: center; font-size: 0.9rem; border-top: 1px solid var(--border-color); padding-top: 15px;">
+      <p>Already applied or approved? <a href="{{ url_for('login') }}" style="color: var(--primary); font-weight: 600;">Sign in to your account</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,447 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Search Results: {{ query }} - MediFind{% endblock %}
+
+{% block content %}
+<!-- Search Header Bar -->
+<div class="card" style="padding: 20px 24px; margin-bottom: 16px;">
+  <form action="{{ url_for('search') }}" method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+    <div style="flex: 1; min-width: 220px; position: relative;">
+      <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search for medicines, e.g. Dolo 650" required style="height: 40px; padding-left: 36px;">
+      <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; display: flex; align-items: center;">
+        {{ icon('search', 16) }}
+      </span>
+    </div>
+    
+    <input type="hidden" name="lat" value="{{ user_lat }}">
+    <input type="hidden" name="lng" value="{{ user_lng }}">
+    {% if hospital_id %}
+      <input type="hidden" name="hospital_id" value="{{ hospital_id }}">
+    {% endif %}
+
+    <button type="submit" class="btn btn-primary" style="height: 40px; padding: 0 16px;">Search</button>
+  </form>
+  
+  <div style="margin-top: 16px; font-size: 0.9rem; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; line-height: 1.5;">
+    <span style="display: inline-flex; align-items: center; gap: 6px;">
+      {{ icon('pin', 15) }}
+      <span>
+        Showing results for: <strong>"{{ query }}"</strong>
+        {% if active_hospital %}
+          &bull; Near <strong>{{ active_hospital.name }}</strong>
+        {% else %}
+          &bull; <span id="search-location-name">Near your location</span>
+        {% endif %}
+      </span>
+    </span>
+    <span>Found <strong>{{ results|length }}</strong> available stores</span>
+  </div>
+</div>
+
+<!-- Filter & Sort Row: 16px gap from search card, filter chips 40px height, 10px gap, wrap on mobile, sort right-aligned, 24px before first card -->
+<div class="search-filter-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 24px;">
+  <div class="filter-chips-wrap" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <span style="font-size: 0.88rem; font-weight: 600; color: var(--text-muted); margin-right: 2px;">Filter:</span>
+    <button type="button" class="btn btn-primary filter-chip" id="filter-all-btn" onclick="filterResults('all')">
+      All
+    </button>
+    <button type="button" class="btn btn-outline filter-chip" id="filter-no-rx-btn" onclick="filterResults('0')">
+      No prescription needed
+    </button>
+    <button type="button" class="btn btn-outline filter-chip" id="filter-rx-btn" onclick="filterResults('1')">
+      Prescription required
+    </button>
+  </div>
+
+  <div class="sort-right-align" style="display: flex; gap: 8px; align-items: center; margin-left: auto;">
+    <label for="sort-select" style="font-size: 0.88rem; font-weight: 600; color: var(--text-muted); white-space: nowrap;">Sort by:</label>
+    <select id="sort-select" name="sort" class="form-control" style="width: auto; height: 40px; padding: 6px 12px;" onchange="window.location.href='{{ url_for('search', q=query, lat=user_lat, lng=user_lng) }}&sort=' + this.value">
+      <option value="nearest" {% if sort_by == 'nearest' %}selected{% endif %}>Nearest Distance</option>
+      <option value="cheapest" {% if sort_by == 'cheapest' %}selected{% endif %}>Cheapest Price</option>
+      <option value="top_rated" {% if sort_by == 'top_rated' %}selected{% endif %}>Top Rated</option>
+    </select>
+  </div>
+</div>
+
+<!-- Main Search Results -->
+{% if results %}
+  <div id="results-container" style="margin-bottom: 32px;">
+    {% for item in results %}
+      <div class="pharmacy-card" data-needs-prescription="{{ item.needs_prescription }}" style="padding: 20px 24px; margin-bottom: 20px; line-height: 1.5;">
+        <div class="pharmacy-info" style="flex: 1; display: flex; flex-direction: column; gap: 10px;">
+          <h3 style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; line-height: 1.4;">
+            <span>{{ item.pharmacy_name }}</span>
+            {% if item.avg_rating %}
+              <span style="font-size: 0.85rem; font-weight: 600; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">
+                {{ icon('star', 13, filled=True) }} {{ "%.1f"|format(item.avg_rating) }} ({{ item.rating_count }})
+              </span>
+            {% else %}
+              <span class="badge" style="background: #f1f5f9; color: #64748b;">New</span>
+            {% endif %}
+            <span class="badge badge-verified" style="display: inline-flex; align-items: center; gap: 4px;">
+              {{ icon('shield', 13) }} Verified
+            </span>
+            {% if item.is_cheapest and item.quantity > 0 %}
+              <span class="badge badge-cheapest" style="display: inline-flex; align-items: center; gap: 4px;">
+                {{ icon('star', 13, filled=True) }} Cheapest Price
+              </span>
+            {% endif %}
+          </h3>
+          
+          <div class="pharmacy-address" style="display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--text-muted); flex-wrap: wrap;">
+            {{ icon('pin', 14) }}
+            <span>{{ item.address }}</span>
+            &bull;
+            <strong style="color: var(--primary);">{{ "%.2f"|format(item.distance_km) }} km away</strong>
+          </div>
+
+          <div style="font-size: 0.92rem; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <strong style="color: var(--text-dark);">{{ item.medicine_name }}</strong> 
+            <span style="color: var(--text-muted); font-size: 0.85rem;">(Salt: {{ item.salt }})</span>
+            {% if item.needs_prescription %}
+              <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                {{ icon('document', 13) }} Prescription required
+              </span>
+            {% else %}
+              <span class="badge" style="background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                {{ icon('check', 13) }} No prescription needed
+              </span>
+            {% endif %}
+          </div>
+
+          <div class="pharmacy-badges" style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+            {% if item.quantity > 10 %}
+              <span class="badge badge-in-stock">In Stock ({{ item.quantity }} units left)</span>
+            {% elif item.quantity > 0 %}
+              <span class="badge badge-low-stock">Low Stock (Only {{ item.quantity }} left!)</span>
+            {% else %}
+              <span class="badge badge-out-of-stock">Out of Stock</span>
+            {% endif %}
+            
+            <span style="font-size: 0.82rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 4px;">
+              {{ icon('clock', 13) }} Expires: {{ item.expiry_date }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Pricing & Action Column -->
+        <div class="pharmacy-pricing" style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+          <div>
+            <div style="display: flex; align-items: baseline; gap: 8px;">
+              <span class="price-tag" style="font-size: 1.5rem; font-weight: 800; color: var(--primary);">₹{{ "%.2f"|format(item.price) }}</span>
+              <span class="mrp-tag" style="color: var(--text-muted); text-decoration: line-through; font-size: 0.9rem;">MRP: ₹{{ "%.2f"|format(item.price_mrp) }}</span>
+            </div>
+            {% if item.price < item.price_mrp %}
+              <div style="font-size: 0.82rem; color: #15803d; font-weight: 600; margin-top: 2px;">
+                Save ₹{{ "%.2f"|format(item.price_mrp - item.price) }} off MRP
+              </div>
+            {% endif %}
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="search-btn-group" style="display: flex; gap: 10px; align-items: center;">
+              {% if item.quantity > 0 %}
+                <button type="button" class="btn btn-primary btn-sm" style="flex: 1; height: 38px;" onclick="openReservationModal('{{ item.medicine_id }}', '{{ item.medicine_name|escape }}', '{{ item.pharmacy_id }}', '{{ item.pharmacy_name|escape }}', '{{ item.price }}', '{{ item.quantity }}', '{{ item.needs_prescription }}')">
+                  Reserve Now
+                </button>
+              {% else %}
+                <button class="btn btn-secondary btn-sm" style="flex: 1; height: 38px;" disabled>Out of Stock</button>
+              {% endif %}
+
+              {% set ph_clean = item.pharmacy_phone | clean_phone %}
+              {% if ph_clean %}
+                <a href="tel:{{ ph_clean }}" class="btn btn-outline btn-sm" style="display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; text-decoration: none; color: #0f766e; border-color: #99f6e4; background: #f0fdfa; font-weight: 600;" title="Call pharmacy">
+                  {{ icon('phone', 14) }}
+                  Call
+                </a>
+              {% endif %}
+            </div>
+
+            {% set ph_clean = item.pharmacy_phone | clean_phone %}
+            {% if ph_clean %}
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.82rem; color: var(--text-muted); background: #f8fafc; border: 1px solid var(--border-color); padding: 4px 10px; border-radius: var(--radius-sm);">
+                <span style="display: inline-flex; align-items: center; gap: 4px;">{{ icon('phone', 12) }} {{ ph_clean }}</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyPhoneNumber(this, '{{ ph_clean }}')" style="padding: 1px 8px; font-size: 0.72rem;">
+                  Copy
+                </button>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+    <div id="filter-no-match" class="card" style="display: none; text-align: center; padding: 32px; color: var(--text-muted);">
+      No pharmacies match this prescription filter.
+    </div>
+  </div>
+
+{% else %}
+  <!-- Empty State -->
+  <div class="card" style="text-align: center; padding: 48px 24px; margin-bottom: 24px;">
+    <h3 style="color: var(--text-dark); margin-bottom: 8px;">No pharmacies found near you yet</h3>
+    <p style="color: var(--text-muted); max-width: 500px; margin: 0 auto; line-height: 1.5;">
+      We couldn't find pharmacies stocking "<strong>{{ query }}</strong>" near your current location. 
+      Check out equivalent salt alternatives below or try searching for another medicine.
+    </p>
+  </div>
+{% endif %}
+
+<!-- Salt-based Generic Alternatives Section -->
+{% if alternatives %}
+  <div class="alternatives-container" style="margin-bottom: 32px;">
+    <div style="margin-bottom: 16px;">
+      <h3 style="font-size: 1.2rem; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 8px;">
+        {{ icon('pill', 18) }} Generic Alternatives with Same Salt Composition
+      </h3>
+      <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px; line-height: 1.5;">
+        These medicines have the exact same active pharmaceutical ingredient (Salt: <strong>{{ salt_name }}</strong>) and therapeutic effect.
+      </p>
+    </div>
+
+    {% for alt in alternatives %}
+      <div class="alt-card" style="padding: 16px 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+        <div>
+          <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <strong style="color: var(--text-dark); font-size: 1rem;">{{ alt.name }}</strong>
+            {% if alt.needs_prescription %}
+              <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                {{ icon('document', 12) }} Prescription required
+              </span>
+            {% else %}
+              <span class="badge" style="background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                {{ icon('check', 12) }} No prescription needed
+              </span>
+            {% endif %}
+            {% if alt.savings > 0 %}
+              <span class="badge badge-cheapest">Save ₹{{ "%.2f"|format(alt.savings) }}</span>
+            {% endif %}
+          </div>
+          <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">
+            Standard MRP: ₹{{ "%.2f"|format(alt.price_mrp) }} &bull; Available in <strong>{{ alt.pharmacy_count }}</strong> stores
+          </div>
+        </div>
+
+        <div>
+          <a href="{{ url_for('search', q=alt.name, lat=user_lat, lng=user_lng) }}" class="btn btn-outline btn-sm">
+            View Stores & Prices &rarr;
+          </a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<!-- Reservation Dialog Modal (Vanilla HTML & JS) -->
+<div id="reservationModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+  <div style="background: white; border-radius: var(--radius); max-width: 480px; width: 90%; padding: 24px; box-shadow: var(--shadow-lg); position: relative; max-height: 90vh; overflow-y: auto;">
+    
+    <!-- Notice at top for prescription-required medicine -->
+    <div id="modal-rx-top-notice" style="display: none; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 12px 14px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 16px; font-weight: 500; line-height: 1.4;">
+      <span style="display: inline-flex; align-items: center; gap: 6px;">
+        {{ icon('document', 16) }}
+        <span>This medicine needs a doctor's prescription. You will need to upload it to reserve.</span>
+      </span>
+    </div>
+
+    <h3 style="margin-bottom: 4px; color: var(--text-dark);">Reserve Medicine</h3>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
+      2-hour counter reservation held automatically.
+    </p>
+
+    <form id="reservationForm" action="{{ url_for('reserve') }}" method="POST" enctype="multipart/form-data" onsubmit="return handleReservationSubmit(event)">
+      {{ csrf_field() }}
+      <input type="hidden" name="medicine_id" id="modal-medicine-id">
+      <input type="hidden" name="pharmacy_id" id="modal-pharmacy-id">
+
+      <div style="background: #f8fafc; padding: 12px 16px; border-radius: var(--radius-sm); margin-bottom: 16px; border: 1px solid var(--border-color); line-height: 1.5;">
+        <p style="font-size: 0.95rem; margin: 0 0 4px 0;"><strong>Medicine:</strong> <span id="modal-medicine-name"></span></p>
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0 0 4px 0;"><strong>Pharmacy:</strong> <span id="modal-pharmacy-name"></span></p>
+        <p style="font-size: 0.9rem; color: var(--primary); margin: 0;"><strong>Price per unit:</strong> ₹<span id="modal-medicine-price"></span></p>
+      </div>
+
+      <div class="form-group">
+        <label for="modal-quantity" class="form-label">Quantity Needed</label>
+        <input type="number" id="modal-quantity" name="quantity" class="form-control" value="1" min="1" max="10" required>
+        <small id="modal-max-qty" style="color: var(--text-muted); font-size: 0.8rem;"></small>
+      </div>
+
+      <div class="form-group">
+        <label for="delivery-type" class="form-label">Fulfillment Method</label>
+        <select id="delivery-type" name="delivery_type" class="form-control" onchange="handleDeliveryTypeChange()" required>
+          <option value="pickup">Store Counter Pickup (Free)</option>
+          <option value="delivery">Home Delivery</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-top: 12px; margin-bottom: 14px;">
+        <label for="modal-payment-method" class="form-label">Payment</label>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+          <select id="modal-payment-method" name="payment_method" class="form-control" style="flex: 1;" required>
+            <option value="Pay online (demo)">Pay online (demo)</option>
+          </select>
+          <div style="font-weight: 700; color: var(--primary); font-size: 1.05rem; white-space: nowrap;">
+            Total: ₹<span id="modal-order-total">0.00</span>
+          </div>
+        </div>
+        <small id="modal-payment-helper" style="display: block; color: var(--text-muted); font-size: 0.82rem; margin-top: 4px;">Pay online and collect from the pharmacy</small>
+      </div>
+
+      <div class="form-group" id="address-container" style="display: none;">
+        <label for="address" class="form-label">Complete Home Delivery Address</label>
+        <textarea id="address" name="address" rows="2" class="form-control" placeholder="House no, street, landmark, area"></textarea>
+      </div>
+
+      <!-- Prescription requirement container -->
+      <div id="rx-container" style="display: none; background: #fff1f2; border: 1px solid #fecdd3; border-radius: var(--radius-sm); padding: 12px; margin-bottom: 16px;">
+        <label class="form-label" style="color: #9f1239; font-weight: 600;">Attach Doctor's Prescription</label>
+        <p style="font-size: 0.82rem; color: #881337; margin-bottom: 8px;">Upload a doctor's prescription image or PDF to confirm this order.</p>
+        <input type="file" name="prescription_file" id="modal-prescription-file" class="form-control" accept="image/*,.pdf" onchange="updateReserveModalButton()">
+      </div>
+
+      <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+        <button type="button" class="btn btn-secondary" onclick="closeReservationModal()">Cancel</button>
+        <button type="submit" id="modal-reserve-btn" class="btn btn-primary">Confirm 2-Hour Reservation</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  var currentModalNeedsRx = 0;
+  var currentModalUnitPrice = 0;
+
+  function updateModalPaymentOptions() {
+    var delType = document.getElementById('delivery-type').value;
+    var paySelect = document.getElementById('modal-payment-method');
+    var helper = document.getElementById('modal-payment-helper');
+    paySelect.innerHTML = '';
+
+    if (delType === 'delivery') {
+      var opt1 = document.createElement('option');
+      opt1.value = 'Cash on delivery';
+      opt1.text = 'Cash on delivery';
+      opt1.selected = true;
+      var opt2 = document.createElement('option');
+      opt2.value = 'Pay online (demo)';
+      opt2.text = 'Pay online (demo)';
+      paySelect.appendChild(opt1);
+      paySelect.appendChild(opt2);
+      if (helper) helper.innerText = 'Pay cash when the medicine arrives, or pay online';
+    } else {
+      var opt = document.createElement('option');
+      opt.value = 'Pay online (demo)';
+      opt.text = 'Pay online (demo)';
+      opt.selected = true;
+      paySelect.appendChild(opt);
+      if (helper) helper.innerText = 'Pay online and collect from the pharmacy';
+    }
+  }
+
+  function updateModalOrderTotal() {
+    var qty = parseInt(document.getElementById('modal-quantity').value, 10) || 1;
+    var total = (qty * currentModalUnitPrice).toFixed(2);
+    document.getElementById('modal-order-total').innerText = total;
+  }
+
+  function handleDeliveryTypeChange() {
+    toggleDeliveryAddress('delivery-type', 'address-container');
+    updateModalPaymentOptions();
+  }
+
+  function openReservationModal(medId, medName, pharmaId, pharmaName, price, maxQty, needsRx) {
+    document.getElementById('modal-medicine-id').value = medId;
+    document.getElementById('modal-pharmacy-id').value = pharmaId;
+    document.getElementById('modal-medicine-name').innerText = medName;
+    document.getElementById('modal-pharmacy-name').innerText = pharmaName;
+    currentModalUnitPrice = parseFloat(price) || 0;
+    document.getElementById('modal-medicine-price').innerText = currentModalUnitPrice.toFixed(2);
+    
+    const qtyInput = document.getElementById('modal-quantity');
+    qtyInput.max = maxQty;
+    qtyInput.value = 1;
+    qtyInput.oninput = updateModalOrderTotal;
+    document.getElementById('modal-max-qty').innerText = "(Up to " + maxQty + " units available in stock)";
+
+    document.getElementById('delivery-type').value = 'pickup';
+    document.getElementById('address-container').style.display = 'none';
+    updateModalPaymentOptions();
+    updateModalOrderTotal();
+
+    currentModalNeedsRx = (needsRx == "1" || needsRx == 1) ? 1 : 0;
+    const topNotice = document.getElementById('modal-rx-top-notice');
+    const rxContainer = document.getElementById('rx-container');
+    const rxInput = document.getElementById('modal-prescription-file');
+    rxInput.value = '';
+
+    if (currentModalNeedsRx === 1) {
+      topNotice.style.display = "block";
+      rxContainer.style.display = "block";
+    } else {
+      topNotice.style.display = "none";
+      rxContainer.style.display = "none";
+    }
+
+    updateReserveModalButton();
+
+    const modal = document.getElementById('reservationModal');
+    modal.style.display = 'flex';
+  }
+
+  function updateReserveModalButton() {
+    const rxInput = document.getElementById('modal-prescription-file');
+    const btn = document.getElementById('modal-reserve-btn');
+
+    if (currentModalNeedsRx === 1) {
+      var hasFile = rxInput.files && rxInput.files.length > 0;
+      if (!hasFile) {
+        btn.innerText = "Upload prescription to continue";
+      } else {
+        btn.innerText = "Confirm 2-Hour Reservation";
+      }
+    } else {
+      btn.innerText = "Confirm 2-Hour Reservation";
+    }
+  }
+
+  function handleReservationSubmit(e) {
+    if (currentModalNeedsRx === 1) {
+      const rxInput = document.getElementById('modal-prescription-file');
+      var hasFile = rxInput.files && rxInput.files.length > 0;
+      if (!hasFile) {
+        e.preventDefault();
+        window.location.href = "{{ url_for('upload_prescription') }}";
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function closeReservationModal() {
+    document.getElementById('reservationModal').style.display = 'none';
+  }
+
+  function filterResults(filterVal) {
+    var cards = document.querySelectorAll('.pharmacy-card');
+    document.getElementById('filter-all-btn').className = (filterVal === 'all') ? 'btn btn-primary btn-sm filter-pill' : 'btn btn-outline btn-sm filter-pill';
+    document.getElementById('filter-no-rx-btn').className = (filterVal === '0') ? 'btn btn-primary btn-sm filter-pill' : 'btn btn-outline btn-sm filter-pill';
+    document.getElementById('filter-rx-btn').className = (filterVal === '1') ? 'btn btn-primary btn-sm filter-pill' : 'btn btn-outline btn-sm filter-pill';
+
+    var matchCount = 0;
+    cards.forEach(function(card) {
+      var req = card.getAttribute('data-needs-prescription');
+      if (filterVal === 'all' || req === filterVal) {
+        card.style.display = 'flex';
+        matchCount++;
+      } else {
+        card.style.display = 'none';
+      }
+    });
+
+    var noMatchEl = document.getElementById('filter-no-match');
+    if (noMatchEl) {
+      noMatchEl.style.display = (matchCount === 0 && cards.length > 0) ? 'block' : 'none';
+    }
+  }
+</script>
+{% endblock %}
